@@ -58,6 +58,21 @@ html[data-theme="light"] .err{color:#b3261e}
 .corner svg{width:26px;height:26px}
 .corner .cl{position:absolute;bottom:-7px;right:-7px;background:#3a2a18;color:#ffe9bd;border-radius:50%;width:19px;height:19px;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center}
 .c-tl{top:4px;left:4px}.c-tr{top:4px;right:4px}.c-br{bottom:4px;right:4px}.c-bl{bottom:4px;left:4px}
+.edge{position:absolute;display:flex;align-items:center;gap:6px;z-index:1;pointer-events:none}
+.e-top{top:6px;left:58px;right:58px;height:22px}
+.e-bottom{bottom:6px;left:58px;right:58px;height:22px}
+.e-left{left:6px;top:58px;bottom:58px;width:22px;flex-direction:column}
+.e-right{right:6px;top:58px;bottom:58px;width:22px;flex-direction:column}
+.aline{flex:1;background:var(--ec);height:3px;border-radius:2px;min-width:8px}
+.e-left .aline,.e-right .aline{width:3px;height:auto;min-height:8px}
+.elab{background:#3a2a18;color:#ffe9bd;font-size:12px;font-weight:900;padding:2px 8px;border-radius:999px;white-space:nowrap;line-height:1.3}
+.e-left .elab,.e-right .elab{writing-mode:vertical-rl;padding:8px 2px;letter-spacing:2px}
+.ahead{flex:none;width:0;height:0}
+.ah-l{border-top:7px solid transparent;border-bottom:7px solid transparent;border-right:12px solid var(--ec)}
+.ah-r{border-top:7px solid transparent;border-bottom:7px solid transparent;border-left:12px solid var(--ec)}
+.ah-d{border-left:7px solid transparent;border-right:7px solid transparent;border-top:12px solid var(--ec)}
+.ah-u{border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:12px solid var(--ec)}
+.draw-hint{background:var(--panel2);border:1px solid var(--gold);border-radius:12px;padding:9px 12px;line-height:1.55;font-weight:800;color:var(--ink)}
 .board{display:grid;grid-template-columns:repeat(10,1fr);gap:0;background:var(--board);border:2px solid var(--boardline)}
 .cell{position:relative;aspect-ratio:1;border:1px solid var(--boardline);background:var(--cell);padding:0;border-radius:0;min-height:0;display:flex;align-items:center;justify-content:center}
 .cell:nth-child(odd){background:#e6cd96}
@@ -148,7 +163,7 @@ function silverLabel(v){for(var i=0;i<SILVERS.length;i++)if(SILVERS[i][0]===v)re
 /* ============ 狀態 ============ */
 var C={screen:"home",name:"",code:"",joinCode:"",error:"",busy:"",isHost:false,mySeat:-1,peer:null,conn:null,
  home:{pc:2,diff:"medium",speed:"medium",silver:"none",botFill:true},
- room:null,solo:false,selStone:-1,mode:"place",metalMode:"attract",freeNote:"",chat:[],chatDraft:"",leaving:false,hostSeat:0};
+ room:null,solo:false,selStone:-1,pendingDraw:-1,mode:"place",metalMode:"attract",freeNote:"",chat:[],chatDraft:"",leaving:false,hostSeat:0};
 var H=null,conns={},botTimer=null,countTimer=null,reconTimer=null,migrating=false,botSteps=0;
 try{var q=new URLSearchParams(location.search);if(q.get("room"))C.joinCode=q.get("room").toUpperCase();}catch(e){}
 function makeCode(){var s="ABCDEFGHJKMNPQRSTUVWXYZ23456789",o="";for(var i=0;i<5;i++)o+=s[Math.floor(Math.random()*s.length)];return o;}
@@ -360,7 +375,7 @@ function startGame(){
   hands:H.seats.map(function(){return[];}),turn:Math.floor(Math.random()*pc),
   phase:"choose",drawn:0,movesLeft:0,pending:null,winner:-1,trapped:-1,
   lastAction:null,log:[],turnNo:1};
- H.started=true;C.freeNote="";C.selStone=-1;C.mode="place";botSteps=0;
+ H.started=true;C.freeNote="";C.selStone=-1;C.pendingDraw=-1;C.mode="place";botSteps=0;
  setLog(H.G,"對局開始，"+H.seats[H.G.turn].name+" 先手（順時針進行）。");
  if(C.isHost)C.screen="game";
  broadcastAll();scheduleBot();
@@ -681,12 +696,12 @@ function abortGame(){
  stopCountdown();clearTimeout(botTimer);
  H.started=false;H.G=null;
  H.seats=H.seats.map(function(s){if(s&&s.isBot)return null;if(s)s.ready=false;return s;});
- C.screen="room";C.freeNote="";C.selStone=-1;
+ C.screen="room";C.freeNote="";C.selStone=-1;C.pendingDraw=-1;
  broadcastAll();render();
 }
 function leaveAll(){
  C.leaving=true;stopCountdown();clearTimeout(botTimer);clearTimeout(reconTimer);
- cleanupPeer();H=null;C.isHost=false;C.solo=false;C.mySeat=-1;C.screen="home";C.room=null;C.chat=[];C.freeNote="";C.error="";C.busy="";
+ cleanupPeer();H=null;C.isHost=false;C.solo=false;C.mySeat=-1;C.screen="home";C.room=null;C.chat=[];C.freeNote="";C.error="";C.busy="";C.pendingDraw=-1;
  render();
 }
 /* ============ 聊天 ============ */
@@ -780,6 +795,11 @@ function clickCell(r,c){
 function selectStone(i){
  C.selStone=(C.selStone===i?-1:i);C.mode="place";render();
 }
+function clickDraw(n){
+ /* 防誤觸：第一次點只選取，第二次點同一個才真正抽石；點其他數字改選取 */
+ if(C.pendingDraw===n){C.pendingDraw=-1;sendAction({k:"draw",n:n});}
+ else{C.pendingDraw=n;render();}
+}
 document.addEventListener("visibilitychange",function(){
  /* 切背景不顯示斷線、保持連線；回前景同步 */
  if(C.conn&&!C.isHost){try{C.conn.send({t:"away",away:document.hidden});}catch(e){}}
@@ -810,7 +830,7 @@ function hostSettingWrap(k,v){
 }
 function rulesHtml(){
  return '<details class="card"><summary>完整規則（點開）</summary><div class="rules">'
- +'<p><b>目標：</b>操控元素包圍下一順位玩家的仙人，讓他無法移動，你就獲勝。2–4 人，棋盤 10×10，中央格子放仙人與元素石；邊框四角圓章刻著火（左上）、水（右上）、土（右下）、風（左下），是相剋提醒，不佔格。</p>'
+ +'<p><b>目標：</b>操控元素包圍下一順位玩家的仙人，讓他無法移動，你就獲勝。2–4 人，棋盤 10×10，中央格子放仙人與元素石；邊框四角圓章刻著火（左上）、水（右上）、土（右下）、風（左下），四邊箭頭表示相剋方向（水剋火、火剋風、風剋土、土剋水，箭頭指向被剋的元素），不佔格。</p>'
  +'<p><b>起始：</b>2 人仙人在中央上下相對；3–4 人在距邊內縮兩格的四個對稱格（3 人空一角）。先手隨機，順時針進行。基礎元素石火、水、土、風各 30 個入袋；銀元素擴充由房主選不用／電／木／金一種，銀石 30 個代表該元素，免疫基礎取代。</p>'
  +'<p><b>回合：</b>先選抽石數 0–4，移動上限＝5－抽數（例：抽 3 石最多移 2 步）。抽石後擺石與移動可任意穿插分段，按「結束回合」交給下一位；未擺的石回袋。</p>'
  +'<p><b>移動：</b>八方向每步一格、可轉向，不可進／穿元素石或仙人格（風跳例外）。</p>'
@@ -912,17 +932,24 @@ function boardHtml(G){
   cells+='<button class="'+cls+'" aria-label="第'+(r2+1)+'列第'+(c2+1)+'行" onclick="clickCell('+r2+','+c2+')">'+inner+'</button>';
  }
  function corner(cls,el){return '<div class="corner '+cls+'" style="background:'+EL[el].color+'" title="'+EL[el].name+'">'+icon(el)+'<span class="cl">'+EL[el].name+'</span></div>';}
- return '<div class="boardframe">'+corner("c-tl","fire")+corner("c-tr","water")+corner("c-br","earth")+corner("c-bl","wind")
+ /* 邊框箭頭：箭頭指向被剋的元素（水→火、火→風、風→土、土→水） */
+ var edges=
+  '<div class="edge e-top" style="--ec:#1d5fae" aria-label="水剋火"><span class="ahead ah-l"></span><span class="aline"></span><span class="elab">水剋火</span><span class="aline"></span></div>'
+ +'<div class="edge e-left" style="--ec:#b32d1a" aria-label="火剋風"><span class="aline"></span><span class="elab">火剋風</span><span class="aline"></span><span class="ahead ah-d"></span></div>'
+ +'<div class="edge e-bottom" style="--ec:#4c5258" aria-label="風剋土"><span class="aline"></span><span class="elab">風剋土</span><span class="aline"></span><span class="ahead ah-r"></span></div>'
+ +'<div class="edge e-right" style="--ec:#4a3826" aria-label="土剋水"><span class="ahead ah-u"></span><span class="aline"></span><span class="elab">土剋水</span><span class="aline"></span></div>';
+ return '<div class="boardframe">'+corner("c-tl","fire")+corner("c-tr","water")+corner("c-br","earth")+corner("c-bl","wind")+edges
  +'<div class="board">'+cells+'</div></div>'
- +'<p class="sub" style="text-align:center">邊框四角圓章：左上火、右上水、右下土、左下風（相剋提醒，不佔格）。中央 10×10 放仙人與元素石。</p>';
+ +'<p class="sub" style="text-align:center">邊框箭頭表示相剋（箭頭指向被剋的元素）：水剋火（上邊向左）、火剋風（左邊向下）、風剋土（下邊向右）、土剋水（右邊向上）。四角圓章不佔格，中央 10×10 放仙人與元素石。</p>';
 }
 function gameHtml(){
  var G=H.G;if(!G)return roomHtml();
  var myTurn=G.turn===C.mySeat;
+ if(!(myTurn&&G.phase==="choose"))C.pendingDraw=-1;
  var allHuman=H.seats.every(function(s){return s&&!s.isBot;});
  var status="";
  if(G.phase==="over")status="對局結束："+H.seats[G.winner].name+" 獲勝！"+H.seats[G.trapped].name+" 的仙人被包圍無法移動。";
- else if(myTurn&&G.phase==="choose")status="你的回合：先選抽幾個元素石（0–4），移動上限＝5－抽數。";
+ else if(myTurn&&G.phase==="choose")status="你的回合：先選抽幾個元素石（0–4，同一個按鈕按兩次確認），移動上限＝5－抽數。";
  else if(myTurn&&G.pending)status="你的回合："+(G.pending.type==="river"?"河流形成，選流動方向或不流。":G.pending.type==="electric"?"點一個既有電元素移除，或按不移除。":"點一個金元素腐蝕移除，或按跳過。");
  else if(myTurn)status="你的回合：擺石與移動可任意穿插。剩 "+G.movesLeft+" 步、未擺 "+G.hands[C.mySeat].length+" 石。";
  else status="輪到 "+H.seats[G.turn].name+" 行動…";
@@ -948,9 +975,13 @@ function gameHtml(){
   actions+='<button class="abtn" onclick="leaveAll()"><span class="ic">離</span><span>離開<small>回到首頁</small></span></button>';
  }else if(myTurn&&G.phase==="choose"){
   actions+='<div style="font-weight:900">選抽石數（移動上限＝5－抽數）</div>';
+  if(C.pendingDraw>=0)
+   actions+='<div class="draw-hint">已選「抽 '+C.pendingDraw+' 石」，再按一次同一個按鈕確認抽 '+C.pendingDraw+' 石（最多移動 '+(5-C.pendingDraw)+' 步）。點其他數字可改選。</div>';
+  else
+   actions+='<div class="draw-hint">點一個數字先選取，再按一次同一個才會確認抽石，避免誤觸。</div>';
   for(var n=0;n<=4;n++){
-   var dis=n>bagTotal(G);
-   actions+='<button class="abtn'+(n===3?" primary":"")+'" '+(dis?"disabled":"")+' onclick="sendAction({k:\'draw\',n:'+n+'})"><span class="ic">'+n+'</span><span>抽 '+n+' 石<small>最多移動 '+(5-n)+' 步</small></span></button>';
+   var dis=n>bagTotal(G),selDraw=C.pendingDraw===n;
+   actions+='<button class="abtn'+(selDraw?" primary sel":"")+'" '+(dis?"disabled":"")+' onclick="clickDraw('+n+')"><span class="ic">'+n+'</span><span>抽 '+n+' 石<small>'+(selDraw?"再按一次確認・最多移動 "+(5-n)+" 步":"最多移動 "+(5-n)+" 步")+'</small></span></button>';
   }
  }else if(myTurn&&G.pending){
   if(G.pending.type==="river"){
@@ -979,7 +1010,7 @@ function gameHtml(){
  html+='<div class="card"><h3 style="margin:0">你抽到的元素石（'+hand.length+' 個）</h3>'
  +(hand.length?'<div class="hand">'+hand.map(function(el,i){
    return '<button class="hstone'+(C.selStone===i?" sel":"")+'" style="background:'+EL[el].color+'" onclick="selectStone('+i+')" ondblclick="showElInfo(\''+el+'\')">'+icon(el)+'<span>'+EL[el].name+'</span><small>點選擺放</small></button>';
-  }).join("")+'</div>':'<p class="sub">'+(myTurn&&G.phase==="choose"?"先在右邊選抽石數。":"目前沒有未擺的元素石。")+'</p>')
+  }).join("")+'</div>':'<p class="sub">'+(myTurn&&G.phase==="choose"?"先選抽石數（同一個按鈕按兩次確認）。":"目前沒有未擺的元素石。")+'</p>')
  +'</div>';
  html+='<div class="card"><h3 style="margin-top:0">我的筆記（私人，下一局清除）</h3>'
  +'<textarea id="freeNote" placeholder="自由打字筆記，只有你看得到" oninput="C.freeNote=this.value">'+esc(C.freeNote)+'</textarea></div>';
