@@ -54,7 +54,7 @@ html[data-theme="light"] .err{color:#b3261e}
 .pill{display:inline-block;background:#111;color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;margin-left:6px}
 .boardframe{position:relative;background:linear-gradient(145deg,#caa06a,#a97e4f);border:3px solid #7d5a33;border-radius:14px;padding:34px;max-width:680px;margin:0 auto;width:100%}
 @media(max-width:560px){.boardframe{padding:30px}}
-.corner{position:absolute;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:3px solid #7d5a33;color:#fff;z-index:2}
+.corner{position:absolute;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;border:3px solid #7d5a33;color:#fff;z-index:2}
 .corner svg{width:26px;height:26px}
 .corner .cl{position:absolute;bottom:-7px;right:-7px;background:#3a2a18;color:#ffe9bd;border-radius:50%;width:19px;height:19px;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center}
 .c-tl{top:4px;left:4px}.c-tr{top:4px;right:4px}.c-br{bottom:4px;right:4px}.c-bl{bottom:4px;left:4px}
@@ -169,7 +169,7 @@ try{var q=new URLSearchParams(location.search);if(q.get("room"))C.joinCode=q.get
 function makeCode(){var s="ABCDEFGHJKMNPQRSTUVWXYZ23456789",o="";for(var i=0;i<5;i++)o+=s[Math.floor(Math.random()*s.length)];return o;}
 function seatObj(name,isBot){return{name:name,isBot:!!isBot,ready:!!isBot,connected:true,peerId:null,away:false,awayBot:false};}
 function newHost(code,settings,solo){return{code:code,settings:settings,solo:!!solo,started:false,countdown:0,hostSeat:0,seats:[],G:null};}
-function toast(msg){var t=document.getElementById("toast");t.innerHTML='<div class="toast">'+esc(msg)+'</div>';setTimeout(function(){t.innerHTML="";},2600);}
+function toast(msg,ms){var t=document.getElementById("toast");t.innerHTML='<div class="toast">'+esc(msg)+'</div>';clearTimeout(toast._t);toast._t=setTimeout(function(){t.innerHTML="";},ms||2600);}
 /* ============ 棋盤邏輯 ============ */
 function inB(r,c){return r>=0&&r<10&&c>=0&&c<10;}
 function cellAt(G,r,c){return inB(r,c)?G.board[r][c]:null;}
@@ -776,21 +776,41 @@ function copyInvite(){
  var url=location.origin+location.pathname+"?room="+encodeURIComponent(C.code);
  copyText(url,"邀請連結");
 }
-function showElInfo(el){toast(EL[el].name+"："+EL[el].desc);}
+function showElInfo(el){toast(EL[el].name+"："+EL[el].desc,5600);}
+function showCellInfo(r,c){
+ var G=H.G,si=sageAt(G,r,c),cell=cellAt(G,r,c);
+ if(si>=0){toast(H.seats[si].name+(si===C.mySeat?"（你）":"")+" 的仙人",3600);return;}
+ if(!cell)return;
+ var t=topOf(cell),extra="";
+ if(isMountain(cell))extra="（高山：土疊土，不可被取代，阻止斜切）";
+ else if(isBlaze(cell))extra="（烈焰：火在木上）";
+ else if(t==="wind"&&cell.s.length>=2)extra="（旋風 "+cell.s.length+" 層，可一次跳 "+cell.s.length+" 格）";
+ else if(t==="wind"&&isStormWind(G,r,c))extra="（風暴：與電相鄰，仙人無法跳躍此風）";
+ toast(EL[t].name+extra+"："+EL[t].desc,5600);
+}
 function clickCell(r,c){
  if(!H||!H.G)return;
- var G=H.G;if(G.turn!==C.mySeat||G.phase!=="act")return;
- if(G.pending){
-  if(G.pending.type==="electric"||G.pending.type==="corrode")
-   sendAction({k:"pending",choice:"cell",r:r,c:c});
-  return;
+ var G=H.G,myAct=G.turn===C.mySeat&&G.phase==="act";
+ if(myAct&&G.pending&&(G.pending.type==="electric"||G.pending.type==="corrode")){
+  var want=G.pending.type==="electric"?"electric":"metal";
+  if(topOf(cellAt(G,r,c))===want&&!(G.pending.skipCell&&G.pending.skipCell[0]===r&&G.pending.skipCell[1]===c)){
+   sendAction({k:"pending",choice:"cell",r:r,c:c});return;
+  }
+  showCellInfo(r,c);return;
  }
- if(C.mode==="move"){sendAction({k:"move",r:r,c:c});return;}
- var hand=G.hands[C.mySeat];
- if(C.selStone>=0&&hand[C.selStone]){
-  var idx=C.selStone;C.selStone=-1;
-  sendAction({k:"place",idx:idx,r:r,c:c,metalMode:C.metalMode});
+ if(myAct&&!G.pending&&C.mode==="place"){
+  var hand=G.hands[C.mySeat];
+  if(C.selStone>=0&&hand[C.selStone]&&canPlace(G,hand[C.selStone],r,c)){
+   var idx=C.selStone;C.selStone=-1;
+   sendAction({k:"place",idx:idx,r:r,c:c,metalMode:C.metalMode});return;
+  }
  }
+ if(myAct&&!G.pending&&C.mode==="move"){
+  var isDest=legalMoves(G,C.mySeat).some(function(m){return m.r===r&&m.c===c;});
+  if(isDest){sendAction({k:"move",r:r,c:c});return;}
+ }
+ /* 非合法擺放／移動／移除目標時，點棋盤上的元素石看技能、點仙人看名字 */
+ showCellInfo(r,c);
 }
 function selectStone(i){
  C.selStone=(C.selStone===i?-1:i);C.mode="place";render();
@@ -929,9 +949,10 @@ function boardHtml(G){
     +(tag?'<span class="tag">'+tag+'</span>':"")+'</span>';
   }
   var cls="cell"+(placeSet[r2+","+c2]?" hl":"")+(moveSet[r2+","+c2]?" hlmove":"");
-  cells+='<button class="'+cls+'" aria-label="第'+(r2+1)+'列第'+(c2+1)+'行" onclick="clickCell('+r2+','+c2+')">'+inner+'</button>';
+  var what=si>=0?(H.seats[si].name+" 的仙人"):cell?(EL[topOf(cell)].name+"元素石，點看技能"):"空格";
+  cells+='<button class="'+cls+'" aria-label="第'+(r2+1)+'列第'+(c2+1)+'行，'+esc(what)+'" onclick="clickCell('+r2+','+c2+')">'+inner+'</button>';
  }
- function corner(cls,el){return '<div class="corner '+cls+'" style="background:'+EL[el].color+'" title="'+EL[el].name+'">'+icon(el)+'<span class="cl">'+EL[el].name+'</span></div>';}
+ function corner(cls,el){return '<button class="corner '+cls+'" style="background:'+EL[el].color+'" title="'+EL[el].name+'（點看技能）" aria-label="'+EL[el].name+'元素，點看技能" onclick="showElInfo(\''+el+'\')">'+icon(el)+'<span class="cl">'+EL[el].name+'</span></button>';}
  /* 邊框箭頭：箭頭指向被剋的元素（水→火、火→風、風→土、土→水） */
  var edges=
   '<div class="edge e-top" style="--ec:#1d5fae" aria-label="水剋火"><span class="ahead ah-l"></span><span class="aline"></span><span class="elab">水剋火</span><span class="aline"></span></div>'
@@ -940,7 +961,7 @@ function boardHtml(G){
  +'<div class="edge e-right" style="--ec:#4a3826" aria-label="土剋水"><span class="ahead ah-u"></span><span class="aline"></span><span class="elab">土剋水</span><span class="aline"></span></div>';
  return '<div class="boardframe">'+corner("c-tl","fire")+corner("c-tr","water")+corner("c-br","earth")+corner("c-bl","wind")+edges
  +'<div class="board">'+cells+'</div></div>'
- +'<p class="sub" style="text-align:center">邊框箭頭表示相剋（箭頭指向被剋的元素）：水剋火（上邊向左）、火剋風（左邊向下）、風剋土（下邊向右）、土剋水（右邊向上）。四角圓章不佔格，中央 10×10 放仙人與元素石。</p>';
+ +'<p class="sub" style="text-align:center">邊框箭頭表示相剋（箭頭指向被剋的元素）：水剋火（上邊向左）、火剋風（左邊向下）、風剋土（下邊向右）、土剋水（右邊向上）。四角圓章不佔格，中央 10×10 放仙人與元素石。點棋盤上的元素石（或四角圓章）可看技能，點仙人可看玩家名字；自己擺石時點綠框的石格仍會優先擺放取代。</p>';
 }
 function gameHtml(){
  var G=H.G;if(!G)return roomHtml();
