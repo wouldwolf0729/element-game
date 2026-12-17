@@ -1,0 +1,1015 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>元素棋</title>
+<script>
+(function(){var t="dark";try{var q=new URLSearchParams(location.search).get("theme");
+if(q==="light"||q==="dark"){t=q;localStorage.setItem("bg-theme",t);}
+else{var s=localStorage.getItem("bg-theme");if(s==="light"||s==="dark")t=s;}}catch(e){}
+document.documentElement.setAttribute("data-theme",t);})();
+</script>
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#171310;--panel:#251d15;--panel2:#31261a;--ink:#f7ecd7;--muted:#d8c3a3;--line:#6b543a;--gold:#ffc94d;--accent:#e07840;--btn:#3a2c1e;--input:#1d1712;--board:#e8cf9f;--boardline:#a97e4f;--cell:#efd9ab}
+html[data-theme="light"]{--bg:#f4efe6;--panel:#ffffff;--panel2:#f7efdd;--ink:#211a12;--muted:#5a4a36;--line:#c9b18c;--gold:#b97d00;--accent:#c65a1e;--btn:#f1e4cb;--input:#ffffff;--board:#e8cf9f;--boardline:#a97e4f;--cell:#efd9ab}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+button{font-family:inherit;cursor:pointer;min-height:40px;border:1px solid var(--line);background:var(--btn);color:var(--ink);border-radius:12px;padding:8px 14px;font-size:15px;font-weight:700}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--gold);color:#4a2f00;border-color:#ffe1a0}
+button.sel{outline:3px solid var(--gold);outline-offset:1px}
+input,select,textarea{font-family:inherit;font-size:16px;background:var(--input);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg);border-bottom:1px solid var(--line)}
+.topbar .sp{flex:1}
+.topbar button{min-height:36px;padding:4px 10px;font-size:13px;border-radius:999px}
+.wrap{max-width:1240px;margin:0 auto;padding:14px}
+h1{font-size:34px;margin:8px 0 4px;letter-spacing:2px}
+.sub{color:var(--muted);line-height:1.6}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:760px){.grid2{grid-template-columns:1fr}}
+label.f{display:block;font-weight:800;margin:12px 0 6px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{min-height:40px}
+.err{color:#ff9d8a;font-weight:800;min-height:22px}
+html[data-theme="light"] .err{color:#b3261e}
+.status{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 16px;margin-bottom:10px}
+.status .big{font-size:21px;font-weight:900}
+.last-action{margin-top:8px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:9px 12px;line-height:1.55}
+.last-action .la-t{font-weight:900;color:var(--gold);margin-right:8px}
+.layout{display:grid;grid-template-columns:230px minmax(0,1fr) 230px;gap:12px;align-items:start}
+@media(max-width:980px){.layout{grid-template-columns:1fr}}
+.players{display:flex;flex-direction:column;gap:8px}
+@media(max-width:980px){.players{flex-direction:row;flex-wrap:wrap}.pcard{flex:1 1 150px}}
+.pcard{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:10px 12px;min-width:0}
+.pcard.turn{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset}
+.pcard .nm{font-weight:900;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.pcard .meta{color:var(--muted);font-size:13px;line-height:1.5;white-space:normal}
+.avatar{display:inline-flex;width:34px;height:34px;border-radius:50%;align-items:center;justify-content:center;color:#fff;font-weight:900;margin-right:8px;vertical-align:middle;border:2px solid rgba(255,255,255,.7)}
+.pill{display:inline-block;background:#111;color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;margin-left:6px}
+.boardframe{position:relative;background:linear-gradient(145deg,#caa06a,#a97e4f);border:3px solid #7d5a33;border-radius:14px;padding:34px;max-width:680px;margin:0 auto;width:100%}
+@media(max-width:560px){.boardframe{padding:30px}}
+.corner{position:absolute;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:3px solid #7d5a33;color:#fff;z-index:2}
+.corner svg{width:26px;height:26px}
+.corner .cl{position:absolute;bottom:-7px;right:-7px;background:#3a2a18;color:#ffe9bd;border-radius:50%;width:19px;height:19px;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center}
+.c-tl{top:4px;left:4px}.c-tr{top:4px;right:4px}.c-br{bottom:4px;right:4px}.c-bl{bottom:4px;left:4px}
+.board{display:grid;grid-template-columns:repeat(10,1fr);gap:0;background:var(--board);border:2px solid var(--boardline)}
+.cell{position:relative;aspect-ratio:1;border:1px solid var(--boardline);background:var(--cell);padding:0;border-radius:0;min-height:0;display:flex;align-items:center;justify-content:center}
+.cell:nth-child(odd){background:#e6cd96}
+.cell.hl{box-shadow:inset 0 0 0 3px #2e9e4f;cursor:pointer}
+.cell.hlmove{box-shadow:inset 0 0 0 3px #2470c9;cursor:pointer}
+.stone{width:82%;height:82%;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;border:2px solid rgba(0,0,0,.35);box-shadow:0 2px 4px rgba(0,0,0,.35);position:relative;pointer-events:none}
+.stone svg{width:62%;height:62%}
+.stone .cnt{position:absolute;top:-6px;right:-6px;background:#111;color:#fff;border-radius:999px;font-size:11px;font-weight:900;padding:1px 6px;border:1px solid #fff}
+.stone .tag{position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);background:#3a2a18;color:#ffe9bd;border-radius:999px;font-size:10px;font-weight:900;padding:0 6px;white-space:nowrap}
+.sage{width:76%;height:88%;border-radius:46% 46% 38% 38%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-weight:900;border:2px solid rgba(255,255,255,.85);box-shadow:0 3px 6px rgba(0,0,0,.45);pointer-events:none;line-height:1.05}
+.sage .hat{font-size:15px}.sage .ini{font-size:13px}
+@media(max-width:560px){.sage .hat{font-size:11px}.sage .ini{font-size:10px}.stone .tag{font-size:8px}}
+.actions{display:flex;flex-direction:column;gap:9px}
+.abtn{display:flex;gap:10px;align-items:center;text-align:left;border-radius:999px;padding:10px 16px;min-height:56px;width:100%}
+.abtn .ic{width:38px;height:38px;flex:none;border-radius:50%;background:var(--panel2);display:flex;align-items:center;justify-content:center;font-weight:900;border:1px solid var(--line)}
+.abtn small{display:block;color:var(--muted);font-weight:600;line-height:1.35}
+.abtn.primary small{color:#6b4a00}
+.hand{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.hstone{width:76px;height:92px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#fff;font-weight:900;border:2px solid rgba(0,0,0,.3)}
+.hstone svg{width:40px;height:40px}
+.hstone.sel{outline:4px solid var(--gold)}
+.legend{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.leg{display:flex;gap:7px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 6px;font-weight:800;min-height:40px;color:var(--ink)}
+.leg .dot{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff}
+.leg .dot svg{width:17px;height:17px}
+.chat-box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 16px;margin-top:14px}
+.chat-t{font-weight:900;color:var(--gold);margin-bottom:8px}
+.chat-list{display:flex;flex-direction:column;gap:8px;max-height:230px;overflow-y:auto}
+.chat-msg{align-self:flex-start;max-width:88%;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:7px 12px;line-height:1.5;overflow-wrap:anywhere}
+.chat-msg.mine{align-self:flex-end;background:#ffc94d;color:#4a2f00}
+.chat-meta{font-size:12px;color:var(--muted);font-weight:700}
+.chat-msg.mine .chat-meta{color:#7a5200}
+.chat-form{display:flex;gap:8px;margin-top:10px}
+.chat-form input{flex:1;min-width:0}
+.chat-empty{color:var(--muted)}
+textarea{width:100%;min-height:74px;resize:vertical}
+details.card summary{cursor:pointer;font-weight:900;font-size:18px;min-height:40px}
+.rules{line-height:1.75}
+.log{max-height:180px;overflow-y:auto;line-height:1.6;color:var(--muted);font-size:14px}
+.seatrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
+.code{font-size:30px;font-weight:900;letter-spacing:4px}
+.toast{position:fixed;left:50%;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateX(-50%);background:#111;color:#fff;padding:10px 18px;border-radius:999px;z-index:60;font-weight:800;max-width:92vw;text-align:center}
+</style>
+</head>
+<body>
+<div class="topbar"><strong>元素棋</strong><span class="sp"></span>
+<button onclick="toggleTheme()" id="themeBtn">淺色</button>
+<button onclick="abortGame()" id="abortBtn" style="display:none">中止</button>
+<button onclick="leaveAll()" id="leaveBtn" style="display:none">離開</button></div>
+<div class="wrap" id="app"></div>
+<div id="toast"></div>
+<script>
+"use strict";
+/* ============ 基本資料 ============ */
+var EL={
+ fire:{name:"火",color:"#c93a26",desc:"新火與既有火直線相鄰時，在既有火另一側同線空格自動生成火，形成火牆。火剋風。"},
+ water:{name:"水",color:"#2470c9",desc:"新水與既有水相鄰形成河流，可選橫／縱方向整條流動一格（另一端收回）。水剋火。"},
+ earth:{name:"土",color:"#5a4632",desc:"土可疊在土上形成高山，不可被取代，並阻止仙人斜切。土剋水。"},
+ wind:{name:"風",color:"#8d9299",desc:"仙人旁有風石可跳到另一邊（計一步）；風可疊 2–4 個成旋風，一次跳多格。風剋土。"},
+ electric:{name:"電",color:"#7b4fc9",desc:"銀元素・電：可替換任意基礎元素；與風相鄰形成風暴，仙人無法跳躍該風；放置電時可移除一個既有電。"},
+ wood:{name:"木",color:"#3d8a4a",desc:"銀元素・木：火放木上形成烈焰，火牆蔓延經烈焰額外產一火；河流經木時移除河道水、改放等量木。"},
+ metal:{name:"金",color:"#b8b0a0",desc:"銀元素・金：放置前選吸引／排斥，相鄰同線金石拉近／推遠一格；火與土疊放熔煉出金；風與水疊放腐蝕移除一金。"}
+};
+var BEATS={fire:"wind",wind:"earth",earth:"water",water:"fire"};
+var SAGE_COLORS=["#c93a26","#2470c9","#3d8a4a","#7b4fc9"];
+var BOT_NAMES=["雲遊仙人","守山老人","聽風客","觀水翁","煉火者","踏土僧"];
+var DIFFS=[["easy","簡單"],["medium","中等"],["hard","困難"],["expert","專家"]];
+var SPEEDS=[["slow","慢"],["medium","中"],["fast","快"]];
+var BOT_DELAYS={slow:1500,medium:800,fast:320};
+var SILVERS=[["none","不用銀元素"],["electric","電"],["wood","木"],["metal","金"]];
+var PEER_PREFIX="yuan-su-qi-";
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function icon(el){
+ var p={
+ fire:'<path d="M12 2c1 4-4 6-4 10a4.5 4.5 0 0 0 9 0c0-2-1-3-2-5 2 1 4 3.4 4 6.5A7 7 0 0 1 5 13.5C5 8 10 6 12 2z" fill="currentColor"/>',
+ water:'<path d="M2 8c3-3 6 3 10 0s7 3 10 0M2 14c3-3 6 3 10 0s7 3 10 0M2 20c3-3 6 3 10 0s7 3 10 0" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
+ earth:'<path d="M2 20L9 7l4 6 3-4 6 11z" fill="currentColor"/>',
+ wind:'<path d="M3 9h11a3.5 3.5 0 1 0-3.4-4.3M2 14h15a3.5 3.5 0 1 1-3.4 4.3M4 19h7" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
+ electric:'<path d="M13 2L4 14h6l-1 8 9-12h-6z" fill="currentColor"/>',
+ wood:'<path d="M12 2l6 9h-4l5 7H5l5-7H6z" fill="currentColor"/><rect x="11" y="18" width="2.6" height="4" fill="currentColor"/>',
+ metal:'<path d="M12 2l8 7-8 13L4 9z" fill="currentColor"/>'
+ };
+ return '<svg viewBox="0 0 24 24" aria-hidden="true">'+(p[el]||p.earth)+'</svg>';
+}
+function diffLabel(v){for(var i=0;i<DIFFS.length;i++)if(DIFFS[i][0]===v)return DIFFS[i][1];return"中等";}
+function speedLabel(v){for(var i=0;i<SPEEDS.length;i++)if(SPEEDS[i][0]===v)return SPEEDS[i][1];return"中";}
+function silverLabel(v){for(var i=0;i<SILVERS.length;i++)if(SILVERS[i][0]===v)return SILVERS[i][1];return"不用銀元素";}
+/* ============ 狀態 ============ */
+var C={screen:"home",name:"",code:"",joinCode:"",error:"",busy:"",isHost:false,mySeat:-1,peer:null,conn:null,
+ home:{pc:2,diff:"medium",speed:"medium",silver:"none",botFill:true},
+ room:null,solo:false,selStone:-1,mode:"place",metalMode:"attract",freeNote:"",chat:[],chatDraft:"",leaving:false,hostSeat:0};
+var H=null,conns={},botTimer=null,countTimer=null,reconTimer=null,migrating=false,botSteps=0;
+try{var q=new URLSearchParams(location.search);if(q.get("room"))C.joinCode=q.get("room").toUpperCase();}catch(e){}
+function makeCode(){var s="ABCDEFGHJKMNPQRSTUVWXYZ23456789",o="";for(var i=0;i<5;i++)o+=s[Math.floor(Math.random()*s.length)];return o;}
+function seatObj(name,isBot){return{name:name,isBot:!!isBot,ready:!!isBot,connected:true,peerId:null,away:false,awayBot:false};}
+function newHost(code,settings,solo){return{code:code,settings:settings,solo:!!solo,started:false,countdown:0,hostSeat:0,seats:[],G:null};}
+function toast(msg){var t=document.getElementById("toast");t.innerHTML='<div class="toast">'+esc(msg)+'</div>';setTimeout(function(){t.innerHTML="";},2600);}
+/* ============ 棋盤邏輯 ============ */
+function inB(r,c){return r>=0&&r<10&&c>=0&&c<10;}
+function cellAt(G,r,c){return inB(r,c)?G.board[r][c]:null;}
+function topOf(cell){return cell&&cell.s.length?cell.s[cell.s.length-1]:null;}
+function isMountain(cell){return !!cell&&cell.s.length>=2&&topOf(cell)==="earth";}
+function isBlaze(cell){return !!cell&&cell.s.length>=2&&cell.s[0]==="wood"&&topOf(cell)==="fire";}
+function sageAt(G,r,c){for(var i=0;i<G.pos.length;i++)if(G.pos[i].r===r&&G.pos[i].c===c)return i;return -1;}
+function isStormWind(G,r,c){ /* 風與電相鄰 = 風暴，不可跳 */
+ for(var dr=-1;dr<=1;dr++)for(var dc=-1;dc<=1;dc++){if(!dr&&!dc)continue;
+  if(topOf(cellAt(G,r+dr,c+dc))==="electric")return true;}return false;}
+function legalMoves(G,seat){
+ var p=G.pos[seat],out=[];
+ for(var dr=-1;dr<=1;dr++)for(var dc=-1;dc<=1;dc++){
+  if(!dr&&!dc)continue;var r=p.r+dr,c=p.c+dc;if(!inB(r,c))continue;
+  var cell=cellAt(G,r,c);
+  if(!cell&&sageAt(G,r,c)<0){
+   if(dr&&dc&&(isMountain(cellAt(G,p.r+dr,p.c))||isMountain(cellAt(G,p.r,p.c+dc))))continue;
+   out.push({r:r,c:c,jump:0});
+  }else if(cell&&topOf(cell)==="wind"&&!isStormWind(G,r,c)){
+   var k=cell.s.length,lr=p.r+dr*(k+1),lc=p.c+dc*(k+1);
+   if(inB(lr,lc)&&!cellAt(G,lr,lc)&&sageAt(G,lr,lc)<0)out.push({r:lr,c:lc,jump:k});
+  }
+ }
+ return out;
+}
+function canPlace(G,el,r,c){
+ if(!inB(r,c)||sageAt(G,r,c)>=0)return false;
+ var cell=cellAt(G,r,c);
+ if(!cell)return true;
+ var t=topOf(cell),silver=G.silver;
+ if(isMountain(cell))return false;
+ if(el==="earth"&&t==="earth")return cell.s.length<2;
+ if(el==="wind"&&t==="wind")return cell.s.length<4;
+ if(silver==="wood"&&el==="fire"&&t==="wood")return true;
+ if(silver==="electric"&&el==="electric"&&["fire","water","earth","wind"].indexOf(t)>=0)return true;
+ if(silver==="metal"){
+  if((el==="fire"&&t==="earth")||(el==="earth"&&t==="fire"))return true;
+  if((el==="wind"&&t==="water")||(el==="water"&&t==="wind"))return true;
+ }
+ if(BEATS[el]===t)return true;
+ return false;
+}
+function bagKey(G,el){return (el===G.silver)?"silver":el;}
+function returnToBag(G,el){G.bag[bagKey(G,el)]=(G.bag[bagKey(G,el)]||0)+1;}
+function takeFromBag(G,el){var k=bagKey(G,el);if((G.bag[k]||0)>0){G.bag[k]--;return true;}return false;}
+function bagTotal(G){var n=0;for(var k in G.bag)n+=G.bag[k];return n;}
+function setLog(G,msg){G.lastAction=msg;G.log.unshift(msg);if(G.log.length>40)G.log.length=40;}
+function fireSpread(G,r,c,seatName){
+ var made=[];
+ for(var dr=-1;dr<=1;dr++)for(var dc=-1;dc<=1;dc++){
+  if(!dr&&!dc)continue;
+  var nr=r+dr,nc=c+dc,ncell=cellAt(G,nr,nc);
+  if(!ncell||!(topOf(ncell)==="fire"))continue;
+  var blaze=isBlaze(ncell);
+  var br=nr+dr,bc=nc+dc;
+  var targets=[[br,bc]];if(blaze)targets.push([br+dr,bc+dc]);
+  for(var i=0;i<targets.length;i++){
+   var tr=targets[i][0],tc=targets[i][1];
+   if(!inB(tr,tc)||sageAt(G,tr,tc)>=0)continue;
+   var tcell=cellAt(G,tr,tc);
+   if(tcell&&topOf(tcell)!=="wind")continue;
+   if(!takeFromBag(G,"fire"))continue;
+   if(tcell)returnToBag(G,"wind");
+   G.board[tr][tc]={s:["fire"]};made.push([tr,tc]);
+  }
+ }
+ if(made.length)setLog(G,seatName+" 的火牆蔓延，自動生成 "+made.length+" 個火元素。");
+ return made;
+}
+function waterComponent(G,r,c){
+ var seen={},stack=[[r,c]],out=[];seen[r+","+c]=1;
+ while(stack.length){var cur=stack.pop();out.push(cur);
+  var dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+  for(var i=0;i<4;i++){var nr=cur[0]+dirs[i][0],nc=cur[1]+dirs[i][1],k=nr+","+nc;
+   if(inB(nr,nc)&&!seen[k]&&topOf(cellAt(G,nr,nc))==="water"){seen[k]=1;stack.push([nr,nc]);}}}
+ return out;
+}
+function riverDirs(G,cells){
+ var inSet={};cells.forEach(function(x){inSet[x[0]+","+x[1]]=1;});
+ var dirs=[["up","往上流",-1,0],["down","往下流",1,0],["left","往左流",0,-1],["right","往右流",0,1]],out=[];
+ dirs.forEach(function(d){
+  var ok=true;
+  cells.forEach(function(x){var r=x[0]+d[2],c=x[1]+d[3];
+   if(!inB(r,c)){ok=false;return;}
+   if(inSet[r+","+c])return;
+   if(sageAt(G,r,c)>=0){ok=false;return;}
+   var cell=cellAt(G,r,c);
+   if(cell){var t=topOf(cell);
+    if(t==="fire")return;
+    if(G.silver==="wood"&&t==="wood")return;
+    ok=false;}
+  });
+  if(ok)out.push(d[0]);
+ });
+ return out;
+}
+function applyRiver(G,pending,dir,seatName){
+ if(dir==="none"){setLog(G,seatName+" 選擇河流不流動。");return;}
+ var d={up:[-1,0],down:[1,0],left:[0,-1],right:[0,1]}[dir];
+ var cells=pending.cells,inSet={};cells.forEach(function(x){inSet[x[0]+","+x[1]]=1;});
+ var dest=cells.map(function(x){return[x[0]+d[0],x[1]+d[1]];});
+ var hitWood=false;
+ dest.forEach(function(x){if(!inSet[x[0]+","+x[1]]&&topOf(cellAt(G,x[0],x[1]))==="wood")hitWood=true;});
+ cells.forEach(function(x){G.board[x[0]][x[1]]=null;});
+ if(hitWood&&G.silver==="wood"){
+  var n=cells.length;for(var i=0;i<n;i++)returnToBag(G,"water");
+  var placed=0;
+  dest.forEach(function(x){var cell=cellAt(G,x[0],x[1]);
+   if(cell&&topOf(cell)==="fire")returnToBag(G,"fire");
+   if(takeFromBag(G,"wood")){G.board[x[0]][x[1]]={s:["wood"]};placed++;}
+   else G.board[x[0]][x[1]]=null;});
+  setLog(G,seatName+" 的河流流經木，河道水被移除，改放 "+placed+" 個木元素。");
+ }else{
+  dest.forEach(function(x){var cell=cellAt(G,x[0],x[1]);
+   if(cell&&topOf(cell)==="fire")returnToBag(G,"fire");
+   G.board[x[0]][x[1]]={s:["water"]};});
+  setLog(G,seatName+" 讓河流流動一格（"+cells.length+" 個水元素整條移動）。");
+ }
+}
+function metalEffect(G,r,c,mode,seatName){
+ var moved=0;
+ for(var dr=-1;dr<=1;dr++)for(var dc=-1;dc<=1;dc++){
+  if(!dr&&!dc)continue;
+  var nr=r+dr,nc=c+dc;
+  if(topOf(cellAt(G,nr,nc))!=="metal")continue;
+  var tr,tc;
+  if(mode==="attract"){tr=nr-dr;tc=nc-dc;}else{tr=nr+dr;tc=nc+dc;}
+  if((tr===r&&tc===c)||!inB(tr,tc)||cellAt(G,tr,tc)||sageAt(G,tr,tc)>=0)continue;
+  G.board[tr][tc]=G.board[nr][nc];G.board[nr][nc]=null;moved++;
+ }
+ if(moved)setLog(G,seatName+" 的金元素"+(mode==="attract"?"吸引":"排斥")+"，移動了 "+moved+" 個金元素。");
+}
+function applyPlace(G,seat,handIdx,r,c,opts){
+ opts=opts||{};
+ var el=G.hands[seat][handIdx];if(!el||!canPlace(G,el,r,c))return false;
+ var name=H.seats[seat].name,cell=cellAt(G,r,c),t=topOf(cell);
+ G.hands[seat].splice(handIdx,1);
+ var desc="";
+ if(cell&&(el==="earth"&&t==="earth")){cell.s.push("earth");desc=name+" 疊放土元素，形成高山。";}
+ else if(cell&&(el==="wind"&&t==="wind")){cell.s.push("wind");desc=name+" 疊放風元素，形成 "+cell.s.length+" 層旋風。";}
+ else if(cell&&G.silver==="wood"&&el==="fire"&&t==="wood"){cell.s.push("fire");desc=name+" 把火放到木上，形成烈焰。";}
+ else if(cell&&G.silver==="metal"&&((el==="fire"&&t==="earth")||(el==="earth"&&t==="fire"))){
+  returnToBag(G,t);G.board[r][c]={s:["metal"]};desc=name+" 以火與土熔煉出金元素。";}
+ else if(cell&&G.silver==="metal"&&((el==="wind"&&t==="water")||(el==="water"&&t==="wind"))){
+  returnToBag(G,t);G.board[r][c]={s:[el]};desc=name+" 以風與水疊放，腐蝕一個金元素。";
+  var metals=[];for(var i=0;i<10;i++)for(var j=0;j<10;j++)if(topOf(cellAt(G,i,j))==="metal")metals.push([i,j]);
+  if(metals.length)G.pending={type:"corrode",seat:seat};
+ }
+ else if(cell){
+  returnToBag(G,t);G.board[r][c]={s:[el]};
+  desc=name+" 放下「"+EL[el].name+"」取代「"+EL[t].name+"」。";
+ }
+ else{G.board[r][c]={s:[el]};desc=name+" 放下「"+EL[el].name+"」元素石。";}
+ setLog(G,desc);
+ if(el==="fire")fireSpread(G,r,c,name);
+ if(el==="water"&&!G.pending){
+  var comp=waterComponent(G,r,c);
+  if(comp.length>=2){var dirs=riverDirs(G,comp);
+   if(dirs.length)G.pending={type:"river",seat:seat,cells:comp,dirs:dirs};}
+ }
+ if(el==="electric"&&!G.pending){
+  var others=0;for(var a=0;a<10;a++)for(var b=0;b<10;b++)
+   if(!(a===r&&b===c)&&topOf(cellAt(G,a,b))==="electric")others++;
+  if(others>0)G.pending={type:"electric",seat:seat,skipCell:[r,c]};
+ }
+ if(el==="metal")metalEffect(G,r,c,opts.metalMode||"attract",name);
+ return true;
+}
+function resolvePending(G,seat,choice,r,c){
+ var p=G.pending;if(!p||p.seat!==seat)return false;
+ var name=H.seats[seat].name;
+ if(p.type==="river"){if(choice!=="none"&&p.dirs.indexOf(choice)<0)return false;
+  G.pending=null;applyRiver(G,p,choice,name);return true;}
+ if(p.type==="electric"){
+  if(choice==="skip"){G.pending=null;setLog(G,name+" 不移除既有電元素。");return true;}
+  if(topOf(cellAt(G,r,c))==="electric"&&!(p.skipCell[0]===r&&p.skipCell[1]===c)){
+   G.board[r][c]=null;returnToBag(G,"electric");G.pending=null;
+   setLog(G,name+" 移除了一個既有電元素。");return true;}
+  return false;}
+ if(p.type==="corrode"){
+  if(choice==="skip"){G.pending=null;return true;}
+  if(topOf(cellAt(G,r,c))==="metal"){G.board[r][c]=null;returnToBag(G,"metal");
+   G.pending=null;setLog(G,name+" 腐蝕移除了一個金元素。");return true;}
+  return false;}
+ return false;
+}
+/* ============ 開局與回合 ============ */
+function startPositions(pc){
+ if(pc===2)return[{r:3,c:4},{r:6,c:4}];
+ if(pc===3)return[{r:2,c:2},{r:2,c:7},{r:7,c:7}];
+ return[{r:2,c:2},{r:2,c:7},{r:7,c:7},{r:7,c:2}];
+}
+function startGame(){
+ stopCountdown();
+ var names=BOT_NAMES.slice().sort(function(){return Math.random()-.5;}),bi=0;
+ H.seats=H.seats.map(function(s){if(s)return s;
+  var b=seatObj(names[bi++%names.length]+"（機器人）",true);return b;});
+ var pc=H.settings.pc,board=[];
+ for(var i=0;i<10;i++){board.push([]);for(var j=0;j<10;j++)board[i].push(null);}
+ var bag={fire:30,water:30,earth:30,wind:30};
+ if(H.settings.silver!=="none")bag.silver=30;
+ H.G={board:board,bag:bag,silver:H.settings.silver,pos:startPositions(pc),
+  hands:H.seats.map(function(){return[];}),turn:Math.floor(Math.random()*pc),
+  phase:"choose",drawn:0,movesLeft:0,pending:null,winner:-1,trapped:-1,
+  lastAction:null,log:[],turnNo:1};
+ H.started=true;C.freeNote="";C.selStone=-1;C.mode="place";botSteps=0;
+ setLog(H.G,"對局開始，"+H.seats[H.G.turn].name+" 先手（順時針進行）。");
+ if(C.isHost)C.screen="game";
+ broadcastAll();scheduleBot();
+}
+function handleAction(seat,a){
+ if(!H||!H.G||H.G.phase==="over")return;
+ var G=H.G;if(seat!==G.turn)return;
+ var name=H.seats[seat].name;
+ if(a.k==="draw"){
+  if(G.phase!=="choose")return;
+  var n=Math.max(0,Math.min(4,Math.floor(a.n)||0,bagTotal(G)));
+  G.drawn=n;G.movesLeft=5-n;G.phase="act";G.hands[seat]=[];
+  for(var i=0;i<n;i++){
+   var keys=[];for(var k in G.bag)for(var m=0;m<G.bag[k];m++)keys.push(k);
+   if(!keys.length)break;
+   var pick=keys[Math.floor(Math.random()*keys.length)];G.bag[pick]--;
+   G.hands[seat].push(pick==="silver"?G.silver:pick);
+  }
+  setLog(G,name+" 抽了 "+G.hands[seat].length+" 個元素石，本回合最多移動 "+G.movesLeft+" 步。");
+ }
+ else if(a.k==="place"){
+  if(G.phase!=="act"||G.pending)return;
+  if(!applyPlace(G,seat,a.idx,a.r,a.c,{metalMode:a.metalMode}))return;
+ }
+ else if(a.k==="move"){
+  if(G.phase!=="act"||G.pending||G.movesLeft<=0)return;
+  var moves=legalMoves(G,seat),ok=null;
+  moves.forEach(function(m){if(m.r===a.r&&m.c===a.c)ok=m;});
+  if(!ok)return;
+  G.pos[seat]={r:a.r,c:a.c};G.movesLeft--;
+  setLog(G,name+(ok.jump?" 乘風跳躍（旋風 "+ok.jump+" 層）":" 移動仙人")+"，剩 "+G.movesLeft+" 步。");
+ }
+ else if(a.k==="pending"){
+  if(!resolvePending(G,seat,a.choice,a.r,a.c))return;
+ }
+ else if(a.k==="end"){
+  if(G.phase!=="act"||G.pending)return;
+  G.hands[seat].forEach(function(el){returnToBag(G,el);});
+  G.hands[seat]=[];
+  var next=(seat+1)%H.seats.length;
+  setLog(G,name+" 結束回合，輪到 "+H.seats[next].name+"。");
+  G.turn=next;G.phase="choose";G.drawn=0;G.movesLeft=0;G.turnNo++;botSteps=0;
+  if(legalMoves(G,next).length===0){
+   G.phase="over";G.winner=seat;G.trapped=next;
+   setLog(G,H.seats[next].name+" 的仙人被包圍無法移動，"+name+" 獲勝！");
+  }
+ }
+ else return;
+ broadcastAll();scheduleBot();
+}
+function sendAction(a){
+ if(C.isHost){handleAction(C.mySeat,a);render();}
+ else if(C.conn){try{C.conn.send({t:"act",a:a});}catch(e){}}
+}
+/* ============ 機器人 ============ */
+function cloneG(G){return JSON.parse(JSON.stringify(G));}
+function evalBoard(G,seat){
+ var target=(seat+1)%G.pos.length;
+ var tm=legalMoves(G,target).length,om=legalMoves(G,seat).length;
+ var score=-tm*12+om*3;
+ var tp=G.pos[target];
+ for(var dr=-1;dr<=1;dr++)for(var dc=-1;dc<=1;dc++){
+  var cell=cellAt(G,tp.r+dr,tp.c+dc);
+  if(cell&&topOf(cell)!=="wind")score+=2;
+  if(isMountain(cell))score+=2;
+ }
+ var p=G.pos[seat];
+ score-=Math.abs(p.r-4.5)+Math.abs(p.c-4.5);
+ return score;
+}
+function botStep(){
+ if(!H||!H.G||H.G.phase==="over")return;
+ var G=H.G,seat=G.turn,s=H.seats[seat];
+ if(!s||!(s.isBot||s.awayBot))return;
+ var diff=H.settings.diff;
+ if(++botSteps>40){handleAction(seat,{k:"end"});return;}
+ if(G.pending){
+  var p=G.pending;
+  if(p.type==="river"){
+   var bestDir="none",bestScore=-1e9;
+   p.dirs.concat(["none"]).forEach(function(d){
+    var g2=cloneG(G);g2.pending=null;applyRiver(g2,p,d,"");
+    var sc=evalBoard(g2,seat);if(sc>bestScore){bestScore=sc;bestDir=d;}});
+   handleAction(seat,{k:"pending",choice:bestDir});return;
+  }
+  if(p.type==="electric"||p.type==="corrode"){
+   var want=p.type==="electric"?"electric":"metal",found=null;
+   for(var i=0;i<10&&!found;i++)for(var j=0;j<10;j++)
+    if(topOf(cellAt(G,i,j))===want&&!(p.skipCell&&p.skipCell[0]===i&&p.skipCell[1]===j)){found=[i,j];break;}
+   if(found)handleAction(seat,{k:"pending",choice:"cell",r:found[0],c:found[1]});
+   else handleAction(seat,{k:"pending",choice:"skip"});
+   return;
+  }
+ }
+ if(G.phase==="choose"){
+  var own=legalMoves(G,seat).length;
+  var n=diff==="easy"?Math.floor(Math.random()*5):(own<=2?1:(diff==="expert"?4:3+Math.floor(Math.random()*2)));
+  handleAction(seat,{k:"draw",n:n});return;
+ }
+ var hand=G.hands[seat];
+ var ownMoves=legalMoves(G,seat);
+ if(hand.length&&ownMoves.length<=1&&G.movesLeft>0&&diff!=="easy"){
+  /* 先逃 */
+ }else if(hand.length){
+  var options=[];
+  hand.forEach(function(el,idx){
+   for(var r=0;r<10;r++)for(var c=0;c<10;c++){
+    if(!canPlace(G,el,r,c))continue;
+    var g2=cloneG(G);
+    var savedH=H; /* applyPlace 用 H.seats 取名，克隆局沿用 */
+    applyPlace(g2,seat,idx,r,c,{metalMode:"attract"});
+    g2.pending=null;
+    options.push({idx:idx,r:r,c:c,score:evalBoard(g2,seat)+Math.random()*(diff==="easy"?30:diff==="medium"?4:1)});
+   }
+  });
+  if(options.length){
+   options.sort(function(a,b){return b.score-a.score;});
+   var pick=diff==="easy"?options[Math.floor(Math.random()*Math.min(12,options.length))]:options[0];
+   handleAction(seat,{k:"place",idx:pick.idx,r:pick.r,c:pick.c,metalMode:"attract"});return;
+  }
+ }
+ if(G.movesLeft>0&&ownMoves.length){
+  var best=null,bestScore=-1e9;
+  ownMoves.forEach(function(m){
+   var g2=cloneG(G);g2.pos[seat]={r:m.r,c:m.c};
+   var sc=evalBoard(g2,seat)+Math.random()*(diff==="easy"?20:2);
+   if(sc>bestScore){bestScore=sc;best=m;}
+  });
+  var curScore=evalBoard(G,seat);
+  if(hand.length===0&&(bestScore>curScore+0.5||ownMoves.length<=2||diff==="easy")){
+   handleAction(seat,{k:"move",r:best.r,c:best.c});return;
+  }
+  if(hand.length>0&&ownMoves.length<=1){
+   handleAction(seat,{k:"move",r:best.r,c:best.c});return;
+  }
+ }
+ handleAction(seat,{k:"end"});
+}
+function scheduleBot(){
+ clearTimeout(botTimer);
+ if(!H||!H.G||H.G.phase==="over")return;
+ var s=H.seats[H.G.turn];
+ if(s&&(s.isBot||s.awayBot)){
+  botTimer=setTimeout(function(){botStep();render();},BOT_DELAYS[H.settings.speed]||800);
+ }
+}
+/* ============ 連線 ============ */
+function makeSnapshot(){
+ if(!H)return null;
+ return JSON.parse(JSON.stringify({code:H.code,settings:H.settings,solo:H.solo,started:H.started,
+  hostSeat:H.hostSeat,seats:H.seats.map(function(s){return s?{name:s.name,isBot:s.isBot,ready:s.ready,connected:s.connected,away:s.away,awayBot:s.awayBot}:null;}),
+  G:H.G}));
+}
+function roomView(){
+ return{code:H.code,settings:H.settings,countdown:H.countdown,started:H.started,hostSeat:H.hostSeat,
+  seats:H.seats.map(function(s,i){
+   if(!s)return H.settings.botFill?{name:"機器人補位",isBot:true,ready:true,connected:true,empty:true}:null;
+   return{name:s.name,isBot:s.isBot,ready:s.ready,connected:s.connected,away:s.away};
+  })};
+}
+function broadcastAll(){
+ if(!H)return;
+ if(C.isHost){C.room=roomView();C.hostSeat=H.hostSeat;}
+ H.seats.forEach(function(s,i){
+  if(s&&!s.isBot&&s.peerId&&conns[s.peerId]){
+   try{conns[s.peerId].send({t:"sync",room:roomView(),snap:makeSnapshot(),seat:i});}catch(e){}
+  }
+ });
+}
+function stopCountdown(){if(countTimer){clearInterval(countTimer);countTimer=null;}if(H)H.countdown=0;}
+function checkReady(){
+ if(!H||H.started)return;
+ var filled=H.seats.every(function(s){return s||H.settings.botFill;});
+ var humans=H.seats.filter(function(s){return s&&!s.isBot;});
+ var allReady=humans.length>0&&humans.every(function(s){return s.ready&&s.connected;});
+ if(filled&&allReady){
+  if(countTimer)return;
+  H.countdown=3;broadcastAll();render();
+  countTimer=setInterval(function(){H.countdown--;
+   if(H.countdown<=0){stopCountdown();startGame();render();}
+   else{broadcastAll();render();}},1000);
+ }else if(countTimer){stopCountdown();broadcastAll();}
+}
+function cleanupPeer(){try{if(C.peer)C.peer.destroy();}catch(e){}C.peer=null;C.conn=null;conns={};}
+function hostOnConn(conn){
+ conn.on("data",function(d){
+  if(!d)return;
+  if(d.t==="hello"){
+   var seat=-1;
+   H.seats.forEach(function(s,i){if(seat<0&&s&&!s.isBot&&s.name===d.name&&!s.connected)seat=i;});
+   if(seat<0)H.seats.forEach(function(s,i){if(seat<0&&!s)seat=i;});
+   if(seat<0){try{conn.send({t:"error",msg:"房間已滿，無法加入。"});}catch(e){}return;}
+   if(!H.seats[seat])H.seats[seat]=seatObj(d.name,false);
+   H.seats[seat].connected=true;H.seats[seat].awayBot=false;H.seats[seat].peerId=conn.peer;
+   conns[conn.peer]=conn;conn._seat=seat;
+   try{conn.send({t:"welcome",seat:seat});}catch(e){}
+   stopCountdown();broadcastAll();render();checkReady();scheduleBot();
+  }
+  else if(typeof conn._seat==="number"){
+   if(d.t==="act"){handleAction(conn._seat,d.a);render();}
+   else if(d.t==="ready"){var s=H.seats[conn._seat];if(s&&!H.started){s.ready=!!d.ready;if(!s.ready)stopCountdown();broadcastAll();render();checkReady();}}
+   else if(d.t==="chat"){hostChat(conn._seat,d.text);}
+   else if(d.t==="away"){var s2=H.seats[conn._seat];if(s2){s2.away=!!d.away;broadcastAll();render();}}
+  }
+ });
+ conn.on("close",function(){
+  if(typeof conn._seat==="number"){
+   var s=H.seats[conn._seat];
+   if(s&&s.peerId===conn.peer){s.connected=false;s.peerId=null;
+    if(H.started)s.awayBot=true; /* 斷線由機器人代打，回來接回 */
+    stopCountdown();broadcastAll();render();scheduleBot();}
+  }
+  delete conns[conn.peer];
+ });
+}
+function createRoom(){
+ var name=(document.getElementById("nameInput").value||"").trim()||"玩家1";
+ C.name=name;
+ if(typeof Peer==="undefined"){C.error="連線元件載入失敗，請檢查網路後重新整理。";render();return;}
+ cleanupPeer();C.busy="create";C.error="";C.chat=[];render();
+ var code=makeCode();
+ var peer=new Peer(PEER_PREFIX+code.toLowerCase());C.peer=peer;
+ peer.on("open",function(){
+  C.isHost=true;C.solo=false;C.code=code;C.mySeat=0;C.busy="";C.screen="room";C.freeNote="";
+  H=newHost(code,JSON.parse(JSON.stringify(C.home)),false);
+  H.seats=[];for(var i=0;i<H.settings.pc;i++)H.seats.push(null);
+  H.seats[0]=seatObj(name,false);H.hostSeat=0;
+  broadcastAll();render();
+ });
+ peer.on("connection",hostOnConn);
+ peer.on("error",function(e){
+  if(!H){C.busy="";C.error="建立房間失敗，請檢查網路後再試一次。";cleanupPeer();render();}
+ });
+}
+function joinRoom(isReconnect){
+ var nameEl=document.getElementById("nameInput");
+ var codeEl=document.getElementById("codeInput");
+ var name=isReconnect?C.name:((nameEl&&nameEl.value||"").trim()||"玩家");
+ var code=isReconnect?C.code:((codeEl&&codeEl.value||"").trim().toUpperCase());
+ if(!code){C.error="請輸入房間碼。";render();return;}
+ if(typeof Peer==="undefined"){C.error="連線元件載入失敗，請檢查網路後重新整理。";render();return;}
+ cleanupPeer();C.busy="join";C.error="";C.name=name;C.code=code;C.leaving=false;
+ if(!isReconnect){C.chat=[];C.freeNote="";}
+ render();
+ var peer=new Peer();C.peer=peer;
+ peer.on("open",function(){
+  var conn=peer.connect(PEER_PREFIX+code.toLowerCase(),{reliable:true});C.conn=conn;
+  var opened=false;
+  conn.on("open",function(){opened=true;try{conn.send({t:"hello",name:name});}catch(e){}});
+  conn.on("data",function(d){
+   if(!d)return;
+   if(d.t==="welcome"){C.mySeat=d.seat;C.isHost=false;C.solo=false;C.busy="";C.screen="room";}
+   else if(d.t==="sync"){C.room=d.room;C.mySeat=d.seat;C.hostSeat=d.room.hostSeat;
+    H=d.snap; /* 客人保存快照供房主接手；畫面只顯示自己的手牌 */
+    if(d.room.started)C.screen="game";else if(C.screen==="game")C.screen="room";
+    if(C.busy==="join")C.busy="";}
+   else if(d.t==="chat"){appendChat(d.msg);}
+   else if(d.t==="error"){C.busy="";C.error=d.msg;cleanupPeer();C.screen="home";}
+   render();
+  });
+  conn.on("close",function(){
+   if(C.leaving||C.isHost)return;
+   /* 房主斷線：嘗試接手或重連，不被迫退出 */
+   tryBecomeHostOrReconnect();
+  });
+  setTimeout(function(){
+   if(!opened&&C.busy==="join"&&!isReconnect){
+    C.busy="";C.error="找不到這個房間，請確認房間碼正確、房主頁面開著。";cleanupPeer();render();}
+  },8000);
+ });
+ peer.on("error",function(){
+  if(C.busy==="join"&&!isReconnect){C.busy="";C.error="加入失敗，請確認房間碼後再試一次。";cleanupPeer();render();}
+  else if(isReconnect)scheduleRecon();
+ });
+}
+function tryBecomeHostOrReconnect(){
+ if(migrating)return;
+ var snap=H;
+ if(snap&&snap.seats){
+  var humans=[];
+  snap.seats.forEach(function(s,i){if(s&&!s.isBot&&i!==snap.hostSeat)humans.push(i);});
+  if(humans.length&&Math.min.apply(null,humans)===C.mySeat){
+   migrating=true;
+   cleanupPeer();
+   var peer=new Peer(PEER_PREFIX+C.code.toLowerCase());C.peer=peer;
+   peer.on("open",function(){
+    migrating=false;C.isHost=true;C.conn=null;
+    H=snap;H.hostSeat=C.mySeat;
+    H.seats.forEach(function(s,i){if(s){s.peerId=null;
+     if(i!==C.mySeat&&!s.isBot){s.connected=false;if(H.started)s.awayBot=true;}}});
+    H.seats[C.mySeat].connected=true;H.seats[C.mySeat].awayBot=false;
+    toast("房主已離線，由你接手房間，遊戲繼續。");
+    broadcastAll();render();scheduleBot();checkReady();
+   });
+   peer.on("connection",hostOnConn);
+   peer.on("error",function(){migrating=false;scheduleRecon();});
+   return;
+  }
+ }
+ scheduleRecon();
+}
+function scheduleRecon(){
+ clearTimeout(reconTimer);
+ reconTimer=setTimeout(function(){if(!C.leaving&&!C.isHost)joinRoom(true);},1800);
+}
+function quickSolo(){
+ var nameEl=document.getElementById("nameInput");
+ C.name=((nameEl&&nameEl.value||"").trim()||"玩家1");
+ cleanupPeer();C.isHost=true;C.solo=true;C.code="";C.mySeat=0;C.error="";C.chat=[];C.freeNote="";C.leaving=false;
+ H=newHost("",JSON.parse(JSON.stringify(C.home)),true);
+ H.seats=[seatObj(C.name,false)];
+ for(var i=1;i<H.settings.pc;i++)H.seats.push(null);
+ H.hostSeat=0;C.screen="game";
+ startGame();render();
+}
+function abortGame(){
+ if(!C.isHost||!H||!H.started)return;
+ stopCountdown();clearTimeout(botTimer);
+ H.started=false;H.G=null;
+ H.seats=H.seats.map(function(s){if(s&&s.isBot)return null;if(s)s.ready=false;return s;});
+ C.screen="room";C.freeNote="";C.selStone=-1;
+ broadcastAll();render();
+}
+function leaveAll(){
+ C.leaving=true;stopCountdown();clearTimeout(botTimer);clearTimeout(reconTimer);
+ cleanupPeer();H=null;C.isHost=false;C.solo=false;C.mySeat=-1;C.screen="home";C.room=null;C.chat=[];C.freeNote="";C.error="";C.busy="";
+ render();
+}
+/* ============ 聊天 ============ */
+function chatTime(){var d=new Date();return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);}
+function appendChat(msg){
+ C.chat.push(msg);if(C.chat.length>120)C.chat=C.chat.slice(C.chat.length-120);
+}
+function hostChat(seat,text){
+ var clean=String(text||"").trim().slice(0,200);if(!clean||!H.seats[seat])return;
+ var msg={seat:seat,name:H.seats[seat].name,text:clean,time:chatTime()};
+ appendChat(msg);
+ H.seats.forEach(function(s){if(s&&!s.isBot&&s.peerId&&conns[s.peerId]){
+  try{conns[s.peerId].send({t:"chat",msg:msg});}catch(e){}}});
+ render();
+}
+function sendChat(){
+ var el=document.getElementById("chatInput");
+ var text=(el?el.value:C.chatDraft||"").trim().slice(0,200);
+ if(!text)return;
+ C.chatDraft="";if(el)el.value="";
+ if(C.isHost)hostChat(C.mySeat,text);
+ else if(C.conn){try{C.conn.send({t:"chat",text:text});}catch(e){}}
+}
+function chatHtml(){
+ var list=C.chat.length?C.chat.map(function(m){
+  var mine=m.seat===C.mySeat;
+  return '<div class="chat-msg'+(mine?" mine":"")+'"><div class="chat-meta">'+esc(m.name)+(mine?"（你）":"")+" · "+esc(m.time)+'</div><div>'+esc(m.text)+'</div></div>';
+ }).join(""):'<div class="chat-empty">還沒有訊息，跟同房間的玩家打聲招呼吧。</div>';
+ return '<div class="chat-box"><div class="chat-t">玩家聊天室</div><div class="chat-list" id="chatList">'+list+'</div>'
+ +'<div class="chat-form"><input id="chatInput" maxlength="200" placeholder="輸入訊息，按 Enter 送出" value="'+esc(C.chatDraft)+'" oninput="C.chatDraft=this.value" onkeydown="if(event.key===\'Enter\')sendChat()">'
+ +'<button class="primary" onclick="sendChat()">送出</button></div></div>';
+}
+/* ============ UI 動作 ============ */
+function toggleTheme(){
+ var cur=document.documentElement.getAttribute("data-theme")==="light"?"light":"dark";
+ var next=cur==="light"?"dark":"light";
+ document.documentElement.setAttribute("data-theme",next);
+ try{localStorage.setItem("bg-theme",next);}catch(e){}
+ render();
+}
+function setHome(k,v){C.home[k]=v;render();}
+function hostSetting(k,v){
+ if(!C.isHost||!H||H.started)return;
+ H.settings[k]=v;C.home[k]=v;
+ if(k==="pc"){
+  var old=H.seats;H.seats=[];
+  for(var i=0;i<v;i++)H.seats.push(old[i]&&!old[i].isBot?old[i]:null);
+  if(!H.seats[H.hostSeat]){H.seats[0]=old[H.hostSeat];H.hostSeat=0;C.mySeat=0;}
+ }
+ H.seats.forEach(function(s){if(s&&!s.isBot)s.ready=false;});
+ stopCountdown();broadcastAll();render();
+}
+function toggleReady(){
+ if(!H||H.started)return;
+ if(C.isHost){
+  var s=H.seats[C.mySeat];s.ready=!s.ready;if(!s.ready)stopCountdown();
+  broadcastAll();render();checkReady();
+ }else if(C.conn){
+  var cur=C.room&&C.room.seats[C.mySeat]&&C.room.seats[C.mySeat].ready;
+  try{C.conn.send({t:"ready",ready:!cur});}catch(e){}
+ }
+}
+function copyText(txt,label){
+ function done(){toast(label+"已複製");}
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done,function(){fallback();});
+ else fallback();
+ function fallback(){var ta=document.createElement("textarea");ta.value=txt;document.body.appendChild(ta);
+  ta.select();try{document.execCommand("copy");done();}catch(e){toast(txt);}ta.remove();}
+}
+function copyCode(){copyText(C.code,"房間碼");}
+function copyInvite(){
+ var url=location.origin+location.pathname+"?room="+encodeURIComponent(C.code);
+ copyText(url,"邀請連結");
+}
+function showElInfo(el){toast(EL[el].name+"："+EL[el].desc);}
+function clickCell(r,c){
+ if(!H||!H.G)return;
+ var G=H.G;if(G.turn!==C.mySeat||G.phase!=="act")return;
+ if(G.pending){
+  if(G.pending.type==="electric"||G.pending.type==="corrode")
+   sendAction({k:"pending",choice:"cell",r:r,c:c});
+  return;
+ }
+ if(C.mode==="move"){sendAction({k:"move",r:r,c:c});return;}
+ var hand=G.hands[C.mySeat];
+ if(C.selStone>=0&&hand[C.selStone]){
+  var idx=C.selStone;C.selStone=-1;
+  sendAction({k:"place",idx:idx,r:r,c:c,metalMode:C.metalMode});
+ }
+}
+function selectStone(i){
+ C.selStone=(C.selStone===i?-1:i);C.mode="place";render();
+}
+document.addEventListener("visibilitychange",function(){
+ /* 切背景不顯示斷線、保持連線；回前景同步 */
+ if(C.conn&&!C.isHost){try{C.conn.send({t:"away",away:document.hidden});}catch(e){}}
+ if(!document.hidden)render();
+});
+/* ============ 畫面 ============ */
+function segHtml(key,opts,cur,fn){
+ return '<div class="seg">'+opts.map(function(o){
+  return '<button class="'+(String(cur)===String(o[0])?"sel":"")+'" onclick="'+fn+'(\''+key+'\',\''+o[0]+'\')">'+esc(o[1])+'</button>';
+ }).join("")+'</div>';
+}
+function settingsHtml(fn,cur){
+ return '<label class="f">玩家人數</label>'+segHtml("pc",[[2,"2 人"],[3,"3 人"],[4,"4 人"]],cur.pc,fn)
+ +'<label class="f">銀元素擴充（第五元素）</label>'+segHtml("silver",SILVERS,cur.silver,fn)
+ +'<label class="f">機器人難度</label>'+segHtml("diff",DIFFS,cur.diff,fn)
+ +'<label class="f">機器人速度</label>'+segHtml("speed",SPEEDS,cur.speed,fn)
+ +'<label class="f">空位機器人補位</label>'+segHtml("botFill",[["true","補位"],["false","不補位"]],String(cur.botFill),fn);
+}
+function setHomeWrap(k,v){
+ if(k==="pc")v=parseInt(v,10);
+ if(k==="botFill")v=(v==="true");
+ setHome(k,v);
+}
+function hostSettingWrap(k,v){
+ if(k==="pc")v=parseInt(v,10);
+ if(k==="botFill")v=(v==="true");
+ hostSetting(k,v);
+}
+function rulesHtml(){
+ return '<details class="card"><summary>完整規則（點開）</summary><div class="rules">'
+ +'<p><b>目標：</b>操控元素包圍下一順位玩家的仙人，讓他無法移動，你就獲勝。2–4 人，棋盤 10×10，中央格子放仙人與元素石；邊框四角圓章刻著火（左上）、水（右上）、土（右下）、風（左下），是相剋提醒，不佔格。</p>'
+ +'<p><b>起始：</b>2 人仙人在中央上下相對；3–4 人在距邊內縮兩格的四個對稱格（3 人空一角）。先手隨機，順時針進行。基礎元素石火、水、土、風各 30 個入袋；銀元素擴充由房主選不用／電／木／金一種，銀石 30 個代表該元素，免疫基礎取代。</p>'
+ +'<p><b>回合：</b>先選抽石數 0–4，移動上限＝5－抽數（例：抽 3 石最多移 2 步）。抽石後擺石與移動可任意穿插分段，按「結束回合」交給下一位；未擺的石回袋。</p>'
+ +'<p><b>移動：</b>八方向每步一格、可轉向，不可進／穿元素石或仙人格（風跳例外）。</p>'
+ +'<p><b>擺石：</b>任意空格，不可放仙人格。相剋取代：火剋風、風剋土、土剋水、水剋火；取代最上層，被取代的石回袋。</p>'
+ +'<ul>'
+ +'<li><b>火：</b>'+EL.fire.desc+'</li>'
+ +'<li><b>水：</b>'+EL.water.desc+'</li>'
+ +'<li><b>土：</b>'+EL.earth.desc+'</li>'
+ +'<li><b>風：</b>'+EL.wind.desc+'單個風仍是障礙，仙人不可直接走進風格。</li>'
+ +'<li><b>電（銀）：</b>'+EL.electric.desc+'</li>'
+ +'<li><b>木（銀）：</b>'+EL.wood.desc+'</li>'
+ +'<li><b>金（銀）：</b>'+EL.metal.desc+'</li>'
+ +'</ul>'
+ +'<p><b>勝負：</b>輪到某人時仙人八方向全堵、無合法移動（含風跳），被困者的上家立即獲勝。</p>'
+ +'<p><b>供應：</b>袋空只能抽剩餘數量；火牆等自動生成的石供應不足時不生成。</p>'
+ +'<p class="sub">實作註記：起始格位置、火牆八方向蔓延、被取代石回袋、高山斜切判定、金吸引／排斥一格等細節，依 2Plus 商品頁與照片規則整理，說明書未明處採上述方式。</p>'
+ +'</div></details>';
+}
+function legendHtml(silver){
+ var els=["fire","water","earth","wind"];if(silver&&silver!=="none")els.push(silver);
+ return '<div class="legend">'+els.map(function(el){
+  return '<button class="leg" onclick="showElInfo(\''+el+'\')"><span class="dot" style="background:'+EL[el].color+'">'+icon(el)+'</span>'+EL[el].name+'<small style="color:var(--muted)">點看技能</small></button>';
+ }).join("")+'</div>';
+}
+function homeHtml(){
+ return '<h1>元素棋</h1><div class="sub">2–4 人多人連線桌遊。操控火、水、土、風（與銀元素電／木／金），包圍下一位玩家的仙人讓他無法移動。朋友輸入房間碼就能加入，不用帳號；房主頁面要保持開著。</div>'
+ +'<div class="err">'+esc(C.error)+'</div>'
+ +'<div class="grid2"><div class="card"><h2>建立房間／快速單人</h2>'
+ +'<label class="f">你的名字</label><input id="nameInput" maxlength="12" placeholder="輸入名字" value="'+esc(C.name)+'" style="width:100%">'
+ +settingsHtml("setHomeWrap",C.home)
+ +'<div class="row" style="margin-top:16px"><button class="primary" onclick="createRoom()" '+(C.busy?"disabled":"")+'>'+(C.busy==="create"?"建立中…":"建立房間")+'</button>'
+ +'<button onclick="quickSolo()">快速單人（機器人補位）</button></div></div>'
+ +'<div class="card"><h2>加入房間</h2>'
+ +'<label class="f">房間碼</label><input id="codeInput" maxlength="8" placeholder="輸入房間碼" value="'+esc(C.joinCode)+'" style="width:100%;text-transform:uppercase">'
+ +'<div class="row" style="margin-top:16px"><button class="primary" onclick="joinRoom(false)" '+(C.busy?"disabled":"")+'>'+(C.busy==="join"?"加入中…":"加入房間")+'</button></div>'
+ +'<p class="sub">加入時使用左邊填的名字。斷線後用同名字、同房間碼可接回原座位；房主斷線時其他玩家不被迫退出，由下一位真人接手。</p>'
+ +legendHtml(C.home.silver)+'</div></div>'
+ +rulesHtml();
+}
+function roomHtml(){
+ var room=C.room;if(!room)return '<div class="card">連線中…</div>';
+ var st=room.settings;
+ var seats=room.seats.map(function(s,i){
+  if(!s)return '<div class="seatrow"><span class="avatar" style="background:#888">空</span><span>空位，等待玩家加入</span></div>';
+  return '<div class="seatrow"><span class="avatar" style="background:'+SAGE_COLORS[i]+'">'+esc(s.name.slice(0,1))+'</span>'
+  +'<span style="font-weight:900;overflow-wrap:anywhere">'+esc(s.name)+(i===C.mySeat?"（你）":"")+(i===room.hostSeat?"・房主":"")+'</span>'
+  +'<span class="pill">'+(s.isBot?"機器人":s.connected?(s.away?"背景中":"已連線"):"已斷線")+'</span>'
+  +'<span class="pill" style="background:'+(s.ready?"#2e7d32":"#666")+'">'+(s.ready?"已準備":"未準備")+'</span></div>';
+ }).join("");
+ var myReady=room.seats[C.mySeat]&&room.seats[C.mySeat].ready;
+ var allHuman=room.seats.every(function(s){return s&&!s.isBot&&!s.empty;});
+ var html='<div class="card"><h2>準備房間</h2>';
+ if(!C.solo)html+='<div class="row"><span>房間碼</span><span class="code">'+esc(C.code)+'</span>'
+  +'<button onclick="copyCode()">複製房間碼</button><button onclick="copyInvite()">複製邀請連結</button></div>'
+  +'<p class="sub">朋友開連結輸入房間碼加入，不用帳號。房主頁面要保持開著；全員準備後 3 秒倒數開始，取消準備會停止倒數。</p>';
+ html+=seats;
+ html+='<p class="sub">'+st.pc+' 人・銀元素：'+silverLabel(st.silver)
+  +(allHuman?"":'・機器人難度「'+diffLabel(st.diff)+'」・速度「'+speedLabel(st.speed)+'」')
+  +(st.botFill?"・空位機器人補位":"・空位不補位")+'</p>';
+ if(room.countdown>0)html+='<div class="status"><span class="big">'+room.countdown+' 秒後開始…</span></div>';
+ html+='<div class="row"><button class="primary" onclick="toggleReady()">'+(myReady?"取消準備":"準備")+'</button></div>';
+ if(C.isHost)html+='<h3>房主設定（變更會重置準備）</h3>'+settingsHtml("hostSettingWrap",st);
+ html+='</div>'+chatHtml()+rulesHtml();
+ return html;
+}
+function boardHtml(G){
+ var myTurn=G.turn===C.mySeat&&G.phase==="act";
+ var moveSet={},placeSet={};
+ if(myTurn&&!G.pending){
+  if(C.mode==="move")legalMoves(G,C.mySeat).forEach(function(m){moveSet[m.r+","+m.c]=1;});
+  else if(C.selStone>=0&&G.hands[C.mySeat][C.selStone]){
+   var el=G.hands[C.mySeat][C.selStone];
+   for(var r=0;r<10;r++)for(var c=0;c<10;c++)if(canPlace(G,el,r,c))placeSet[r+","+c]=1;
+  }
+ }
+ if(myTurn&&G.pending&&(G.pending.type==="electric"||G.pending.type==="corrode")){
+  var want=G.pending.type==="electric"?"electric":"metal";
+  for(var a=0;a<10;a++)for(var b=0;b<10;b++)
+   if(topOf(cellAt(G,a,b))===want&&!(G.pending.skipCell&&G.pending.skipCell[0]===a&&G.pending.skipCell[1]===b))
+    placeSet[a+","+b]=1;
+ }
+ var cells="";
+ for(var r2=0;r2<10;r2++)for(var c2=0;c2<10;c2++){
+  var cell=cellAt(G,r2,c2),si=sageAt(G,r2,c2),inner="";
+  if(si>=0){
+   var nm=H.seats[si].name;
+   inner='<span class="sage" style="background:'+SAGE_COLORS[si]+'"><span class="hat">仙</span><span class="ini">'+esc(nm.slice(0,1))+'</span></span>';
+  }else if(cell){
+   var t=topOf(cell),tag="";
+   if(isMountain(cell))tag="高山";
+   else if(isBlaze(cell))tag="烈焰";
+   else if(t==="wind"&&cell.s.length>=2)tag="旋風";
+   else if(t==="wind"&&isStormWind(G,r2,c2))tag="風暴";
+   inner='<span class="stone" style="background:'+EL[t].color+'">'+icon(t)
+    +(cell.s.length>1?'<span class="cnt">×'+cell.s.length+'</span>':"")
+    +(tag?'<span class="tag">'+tag+'</span>':"")+'</span>';
+  }
+  var cls="cell"+(placeSet[r2+","+c2]?" hl":"")+(moveSet[r2+","+c2]?" hlmove":"");
+  cells+='<button class="'+cls+'" aria-label="第'+(r2+1)+'列第'+(c2+1)+'行" onclick="clickCell('+r2+','+c2+')">'+inner+'</button>';
+ }
+ function corner(cls,el){return '<div class="corner '+cls+'" style="background:'+EL[el].color+'" title="'+EL[el].name+'">'+icon(el)+'<span class="cl">'+EL[el].name+'</span></div>';}
+ return '<div class="boardframe">'+corner("c-tl","fire")+corner("c-tr","water")+corner("c-br","earth")+corner("c-bl","wind")
+ +'<div class="board">'+cells+'</div></div>'
+ +'<p class="sub" style="text-align:center">邊框四角圓章：左上火、右上水、右下土、左下風（相剋提醒，不佔格）。中央 10×10 放仙人與元素石。</p>';
+}
+function gameHtml(){
+ var G=H.G;if(!G)return roomHtml();
+ var myTurn=G.turn===C.mySeat;
+ var allHuman=H.seats.every(function(s){return s&&!s.isBot;});
+ var status="";
+ if(G.phase==="over")status="對局結束："+H.seats[G.winner].name+" 獲勝！"+H.seats[G.trapped].name+" 的仙人被包圍無法移動。";
+ else if(myTurn&&G.phase==="choose")status="你的回合：先選抽幾個元素石（0–4），移動上限＝5－抽數。";
+ else if(myTurn&&G.pending)status="你的回合："+(G.pending.type==="river"?"河流形成，選流動方向或不流。":G.pending.type==="electric"?"點一個既有電元素移除，或按不移除。":"點一個金元素腐蝕移除，或按跳過。");
+ else if(myTurn)status="你的回合：擺石與移動可任意穿插。剩 "+G.movesLeft+" 步、未擺 "+G.hands[C.mySeat].length+" 石。";
+ else status="輪到 "+H.seats[G.turn].name+" 行動…";
+ var html='<div class="status"><div class="big">'+esc(status)+'</div>'
+ +'<div class="sub">'+(C.solo?"快速單人":("房間碼 "+C.code))+"・"+H.settings.pc+" 人・銀元素："+silverLabel(G.silver)
+ +(allHuman?"":'・機器人難度「'+diffLabel(H.settings.diff)+'」・速度「'+speedLabel(H.settings.speed)+'」')
+ +"・袋中剩 "+bagTotal(G)+" 石</div>"
+ +'<div class="last-action"><span class="la-t">上一位玩家行動</span>'+esc(G.lastAction||"本局剛開始，還沒有人行動。")+'</div></div>';
+ /* 左玩家列 */
+ var players='<div class="players">'+H.seats.map(function(s,i){
+  var moves=G.phase==="over"?0:legalMoves(G,i).length;
+  return '<div class="pcard'+(G.turn===i&&G.phase!=="over"?" turn":"")+'">'
+  +'<span class="avatar" style="background:'+SAGE_COLORS[i]+'">'+esc(s.name.slice(0,1))+'</span>'
+  +'<span class="nm">'+esc(s.name)+(i===C.mySeat?"（你）":"")+'</span>'
+  +(G.turn===i&&G.phase!=="over"?'<span class="pill" style="background:#b97d00">回合中</span>':"")
+  +'<div class="meta">'+(s.isBot?"機器人":s.connected?(s.away?"背景中":"已連線"):"已斷線（機器人代打）")
+  +"・未擺石 "+G.hands[i].length+" 個・可移動方向 "+moves+"</div></div>";
+ }).join("")+'</div>';
+ /* 右行動 */
+ var actions='<div class="actions">';
+ if(G.phase==="over"){
+  if(C.isHost)actions+='<button class="abtn primary" onclick="abortGame()"><span class="ic">再</span><span>回到準備房間<small>再開下一局（筆記會清除）</small></span></button>';
+  actions+='<button class="abtn" onclick="leaveAll()"><span class="ic">離</span><span>離開<small>回到首頁</small></span></button>';
+ }else if(myTurn&&G.phase==="choose"){
+  actions+='<div style="font-weight:900">選抽石數（移動上限＝5－抽數）</div>';
+  for(var n=0;n<=4;n++){
+   var dis=n>bagTotal(G);
+   actions+='<button class="abtn'+(n===3?" primary":"")+'" '+(dis?"disabled":"")+' onclick="sendAction({k:\'draw\',n:'+n+'})"><span class="ic">'+n+'</span><span>抽 '+n+' 石<small>最多移動 '+(5-n)+' 步</small></span></button>';
+  }
+ }else if(myTurn&&G.pending){
+  if(G.pending.type==="river"){
+   var dirNames={up:"往上流",down:"往下流",left:"往左流",right:"往右流"};
+   G.pending.dirs.forEach(function(d){
+    actions+='<button class="abtn primary" onclick="sendAction({k:\'pending\',choice:\''+d+'\'})"><span class="ic">河</span><span>'+dirNames[d]+'<small>整條河流移動一格，另一端收回</small></span></button>';
+   });
+   actions+='<button class="abtn" onclick="sendAction({k:\'pending\',choice:\'none\'})"><span class="ic">停</span><span>河流不流<small>保持原位</small></span></button>';
+  }else{
+   actions+='<button class="abtn" onclick="sendAction({k:\'pending\',choice:\'skip\'})"><span class="ic">跳</span><span>'+(G.pending.type==="electric"?"不移除電元素":"跳過腐蝕")+'<small>或點棋盤上高亮的格子</small></span></button>';
+  }
+ }else if(myTurn){
+  actions+='<button class="abtn'+(C.mode==="move"?" primary":"")+'" onclick="C.mode=\'move\';C.selStone=-1;render()"><span class="ic">移</span><span>移動仙人<small>剩 '+G.movesLeft+' 步，點藍框格（含風跳）</small></span></button>'
+  +'<button class="abtn'+(C.mode==="place"?" primary":"")+'" onclick="C.mode=\'place\';render()"><span class="ic">擺</span><span>擺元素石<small>先點下方石，再點綠框格</small></span></button>';
+  if(G.silver==="metal")
+   actions+='<div class="seg"><button class="'+(C.metalMode==="attract"?"sel":"")+'" onclick="C.metalMode=\'attract\';render()">金：吸引</button>'
+   +'<button class="'+(C.metalMode==="repel"?"sel":"")+'" onclick="C.metalMode=\'repel\';render()">金：排斥</button></div>';
+  actions+='<button class="abtn" onclick="sendAction({k:\'end\'})"><span class="ic">結</span><span>結束回合<small>未擺的石回袋，交給下一位</small></span></button>';
+ }else{
+  actions+='<div class="card" style="margin:0">等待 '+esc(H.seats[G.turn].name)+' 行動，上方會顯示上一位玩家做了什麼。</div>';
+ }
+ actions+='</div>';
+ html+='<div class="layout"><div>'+players+legendHtml(G.silver)+'</div><div>'+boardHtml(G)+'</div><div>'+actions+'</div></div>';
+ /* 底部手牌 */
+ var hand=G.hands[C.mySeat]||[];
+ html+='<div class="card"><h3 style="margin:0">你抽到的元素石（'+hand.length+' 個）</h3>'
+ +(hand.length?'<div class="hand">'+hand.map(function(el,i){
+   return '<button class="hstone'+(C.selStone===i?" sel":"")+'" style="background:'+EL[el].color+'" onclick="selectStone('+i+')" ondblclick="showElInfo(\''+el+'\')">'+icon(el)+'<span>'+EL[el].name+'</span><small>點選擺放</small></button>';
+  }).join("")+'</div>':'<p class="sub">'+(myTurn&&G.phase==="choose"?"先在右邊選抽石數。":"目前沒有未擺的元素石。")+'</p>')
+ +'</div>';
+ html+='<div class="card"><h3 style="margin-top:0">我的筆記（私人，下一局清除）</h3>'
+ +'<textarea id="freeNote" placeholder="自由打字筆記，只有你看得到" oninput="C.freeNote=this.value">'+esc(C.freeNote)+'</textarea></div>';
+ html+='<div class="card"><h3 style="margin-top:0">對局紀錄</h3><div class="log">'
+ +G.log.map(function(x){return '<div>'+esc(x)+'</div>';}).join("")+'</div></div>';
+ html+=chatHtml()+rulesHtml();
+ return html;
+}
+function render(){
+ var active=document.activeElement;
+ var keepId=active&&(active.id==="freeNote"||active.id==="chatInput"||active.id==="nameInput"||active.id==="codeInput")?active.id:null;
+ var selStart=keepId?active.selectionStart:null;
+ if(keepId==="nameInput")C.name=active.value;
+ if(keepId==="codeInput")C.joinCode=active.value;
+ var chatEl=document.getElementById("chatList");
+ var chatNear=chatEl?(chatEl.scrollHeight-chatEl.scrollTop-chatEl.clientHeight<60):true;
+ var app=document.getElementById("app");
+ if(C.screen==="home")app.innerHTML=homeHtml();
+ else if(C.screen==="room")app.innerHTML=roomHtml();
+ else app.innerHTML=gameHtml();
+ document.getElementById("themeBtn").textContent=
+  document.documentElement.getAttribute("data-theme")==="light"?"深色":"淺色";
+ document.getElementById("abortBtn").style.display=(C.isHost&&H&&H.started)?"":"none";
+ document.getElementById("leaveBtn").style.display=(C.screen!=="home")?"":"none";
+ var chatEl2=document.getElementById("chatList");
+ if(chatEl2&&chatNear)chatEl2.scrollTop=chatEl2.scrollHeight;
+ if(keepId){var el=document.getElementById(keepId);
+  if(el){el.focus();try{el.setSelectionRange(selStart,selStart);}catch(e){}}}
+}
+render();
+</script>
+</body>
+</html>
