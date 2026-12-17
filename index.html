@@ -114,6 +114,12 @@ details.card summary{cursor:pointer;font-weight:900;font-size:18px;min-height:40
 .log{max-height:180px;overflow-y:auto;line-height:1.6;color:var(--muted);font-size:14px}
 .seatrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
 .code{font-size:30px;font-weight:900;letter-spacing:4px}
+.skill-modal{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:18px}
+.skill-card{background:var(--panel);color:var(--ink);border:2px solid var(--gold);border-radius:18px;max-width:440px;width:100%;padding:20px;line-height:1.7;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.skill-card h3{margin:0 0 8px;font-size:22px}
+.skill-card .row{margin-top:14px;justify-content:flex-end}
+.sage{position:relative}
+.sage .onwind{position:absolute;bottom:-7px;right:-9px;background:#4c5258;color:#fff;border-radius:999px;font-size:10px;font-weight:900;padding:0 6px;border:1px solid #fff;white-space:nowrap}
 .toast{position:fixed;left:50%;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateX(-50%);background:#111;color:#fff;padding:10px 18px;border-radius:999px;z-index:60;font-weight:800;max-width:92vw;text-align:center}
 </style>
 </head>
@@ -122,18 +128,19 @@ details.card summary{cursor:pointer;font-weight:900;font-size:18px;min-height:40
 <button onclick="toggleTheme()" id="themeBtn">淺色</button>
 <button onclick="abortGame()" id="abortBtn" style="display:none">中止</button>
 <button onclick="leaveAll()" id="leaveBtn" style="display:none">離開</button></div>
+<div id="skillModal"></div>
 <div class="wrap" id="app"></div>
 <div id="toast"></div>
 <script>
 "use strict";
 /* ============ 基本資料 ============ */
 var EL={
- fire:{name:"火",color:"#c93a26",desc:"新火與既有火直線相鄰時，在既有火另一側同線空格自動生成火，形成火牆。火剋風。"},
- water:{name:"水",color:"#2470c9",desc:"新水與既有水相鄰形成河流，可選橫／縱方向整條流動一格（另一端收回）。水剋火。"},
- earth:{name:"土",color:"#5a4632",desc:"土可疊在土上形成高山，不可被取代，並阻止仙人斜切。土剋水。"},
- wind:{name:"風",color:"#8d9299",desc:"仙人旁有風石可跳到另一邊（計一步）；風可疊 2–4 個成旋風，一次跳多格。風剋土。"},
- electric:{name:"電",color:"#7b4fc9",desc:"銀元素・電：可替換任意基礎元素；與風相鄰形成風暴，仙人無法跳躍該風；放置電時可移除一個既有電。"},
- wood:{name:"木",color:"#3d8a4a",desc:"銀元素・木：火放木上形成烈焰，火牆蔓延經烈焰額外產一火；河流經木時移除河道水、改放等量木。"},
+ fire:{name:"火",color:"#c93a26",desc:"火放在火元素的連線上（橫／直／斜成一直線相連）時，連線頭尾兩端外各增加一個火元素；如果新火本身在連線的頭或尾，則只有另一邊會生。端點外被佔或出界不生，生成的火取自袋中。火剋風。"},
+ water:{name:"水",color:"#2470c9",desc:"水放置後看相連的水元素有幾個（含斜相連）：以新放置的水為蛇頭，像貪食蛇一樣移動等同相連格數的步數，每步蛇頭進一格、蛇尾收一格，可八方向轉向、移動完形狀自由決定；也可選擇不移動。水剋火。"},
+ earth:{name:"土",color:"#5a4632",desc:"兩個土疊在一起形成山脈；與山脈相鄰（含斜）的土元素連線也會變成山脈並連鎖。山脈不可被相剋取代、仙人不可走進，也無法走斜跨過山脈（斜走時兩側任一是山脈就擋住）。土剋水。"},
+ wind:{name:"風",color:"#8d9299",desc:"風無法阻止仙人移動，仙人可走進並停在風格上；仙人旁邊有風元素時，可跨過風免費移動一格（不消耗移動步數）。風可疊 2–4 個形成旋風，跨過旋風時免費跳到等同旋風大小的格數外。風剋土。"},
+ electric:{name:"電",color:"#7b4fc9",desc:"銀元素・電：可替換任意基礎元素；與風相鄰形成風暴，仙人無法免費跨越該風（仍可走進風格）；放置電時可移除一個既有電。"},
+ wood:{name:"木",color:"#3d8a4a",desc:"銀元素・木：火放木上形成烈焰，火連線生長經過烈焰時額外多生一火；水蛇移動時蛇頭進木格，該格的水移除、改放木。"},
  metal:{name:"金",color:"#b8b0a0",desc:"銀元素・金：放置前選吸引／排斥，相鄰同線金石拉近／推遠一格；火與土疊放熔煉出金；風與水疊放腐蝕移除一金。"}
 };
 var BEATS={fire:"wind",wind:"earth",earth:"water",water:"fire"};
@@ -174,23 +181,34 @@ function toast(msg,ms){var t=document.getElementById("toast");t.innerHTML='<div 
 function inB(r,c){return r>=0&&r<10&&c>=0&&c<10;}
 function cellAt(G,r,c){return inB(r,c)?G.board[r][c]:null;}
 function topOf(cell){return cell&&cell.s.length?cell.s[cell.s.length-1]:null;}
-function isMountain(cell){return !!cell&&cell.s.length>=2&&topOf(cell)==="earth";}
+function isMountain(cell){return !!cell&&topOf(cell)==="earth"&&(!!cell.mtn||cell.s.length>=2);}
 function isBlaze(cell){return !!cell&&cell.s.length>=2&&cell.s[0]==="wood"&&topOf(cell)==="fire";}
 function sageAt(G,r,c){for(var i=0;i<G.pos.length;i++)if(G.pos[i].r===r&&G.pos[i].c===c)return i;return -1;}
 function isStormWind(G,r,c){ /* 風與電相鄰 = 風暴，不可跳 */
  for(var dr=-1;dr<=1;dr++)for(var dc=-1;dc<=1;dc++){if(!dr&&!dc)continue;
   if(topOf(cellAt(G,r+dr,c+dc))==="electric")return true;}return false;}
 function legalMoves(G,seat){
- var p=G.pos[seat],out=[];
+ var p=G.pos[seat],out=[],seen={};
+ function add(r,c,jump){
+  var k=r+","+c;
+  if(seen[k]){ /* 同一落點優先免費風跳 */
+   for(var i=0;i<out.length;i++)if(out[i].r===r&&out[i].c===c&&jump>out[i].jump)out[i].jump=jump;
+   return;}
+  seen[k]=1;out.push({r:r,c:c,jump:jump});
+ }
  for(var dr=-1;dr<=1;dr++)for(var dc=-1;dc<=1;dc++){
   if(!dr&&!dc)continue;var r=p.r+dr,c=p.c+dc;if(!inB(r,c))continue;
+  var diagBlocked=(dr&&dc&&(isMountain(cellAt(G,p.r+dr,p.c))||isMountain(cellAt(G,p.r,p.c+dc))));
   var cell=cellAt(G,r,c);
-  if(!cell&&sageAt(G,r,c)<0){
-   if(dr&&dc&&(isMountain(cellAt(G,p.r+dr,p.c))||isMountain(cellAt(G,p.r,p.c+dc))))continue;
-   out.push({r:r,c:c,jump:0});
-  }else if(cell&&topOf(cell)==="wind"&&!isStormWind(G,r,c)){
+  /* 風不擋路：可走進空格或風格停留（耗一步）；山脈與其他石、仙人格不可進 */
+  if(sageAt(G,r,c)<0&&(!cell||topOf(cell)==="wind")&&!diagBlocked)add(r,c,0);
+  /* 免費跨風：旁邊有風（非風暴）跳到風外，旋風跳等同層數格外，不耗步 */
+  if(cell&&topOf(cell)==="wind"&&!isStormWind(G,r,c)&&!diagBlocked){
    var k=cell.s.length,lr=p.r+dr*(k+1),lc=p.c+dc*(k+1);
-   if(inB(lr,lc)&&!cellAt(G,lr,lc)&&sageAt(G,lr,lc)<0)out.push({r:lr,c:lc,jump:k});
+   if(inB(lr,lc)&&sageAt(G,lr,lc)<0){
+    var lc2=cellAt(G,lr,lc);
+    if(!lc2||topOf(lc2)==="wind")add(lr,lc,k);
+   }
   }
  }
  return out;
@@ -217,77 +235,116 @@ function returnToBag(G,el){G.bag[bagKey(G,el)]=(G.bag[bagKey(G,el)]||0)+1;}
 function takeFromBag(G,el){var k=bagKey(G,el);if((G.bag[k]||0)>0){G.bag[k]--;return true;}return false;}
 function bagTotal(G){var n=0;for(var k in G.bag)n+=G.bag[k];return n;}
 function setLog(G,msg){G.lastAction=msg;G.log.unshift(msg);if(G.log.length>40)G.log.length=40;}
+function mountainChain(G,r,c){
+ /* 山脈相鄰（含斜）的土連線變山脈並連鎖 */
+ if(!isMountain(cellAt(G,r,c)))return 0;
+ var seen={},stack=[[r,c]],made=0;seen[r+","+c]=1;
+ while(stack.length){var cur=stack.pop();
+  for(var dr=-1;dr<=1;dr++)for(var dc=-1;dc<=1;dc++){
+   if(!dr&&!dc)continue;var nr=cur[0]+dr,nc=cur[1]+dc,k=nr+","+nc;
+   if(!inB(nr,nc)||seen[k])continue;
+   var cell=cellAt(G,nr,nc);
+   if(cell&&topOf(cell)==="earth"){seen[k]=1;stack.push([nr,nc]);
+    if(!isMountain(cell)){cell.mtn=true;made++;}}
+  }}
+ return made;
+}
 function fireSpread(G,r,c,seatName){
- var made=[];
- for(var dr=-1;dr<=1;dr++)for(var dc=-1;dc<=1;dc++){
-  if(!dr&&!dc)continue;
-  var nr=r+dr,nc=c+dc,ncell=cellAt(G,nr,nc);
-  if(!ncell||!(topOf(ncell)==="fire"))continue;
-  var blaze=isBlaze(ncell);
-  var br=nr+dr,bc=nc+dc;
-  var targets=[[br,bc]];if(blaze)targets.push([br+dr,bc+dc]);
-  for(var i=0;i<targets.length;i++){
-   var tr=targets[i][0],tc=targets[i][1];
-   if(!inB(tr,tc)||sageAt(G,tr,tc)>=0)continue;
-   var tcell=cellAt(G,tr,tc);
-   if(tcell&&topOf(tcell)!=="wind")continue;
-   if(!takeFromBag(G,"fire"))continue;
-   if(tcell)returnToBag(G,"wind");
-   G.board[tr][tc]={s:["fire"]};made.push([tr,tc]);
-  }
+ /* 新火在火連線上：連線頭尾外各生一火；新火在頭/尾只另一邊生 */
+ var axes=[[0,1],[1,0],[1,1],[1,-1]],targets={},made=[];
+ axes.forEach(function(ax){
+  var dr=ax[0],dc=ax[1],line=[[r,c]],blaze=isBlaze(cellAt(G,r,c));
+  var pr=r,pc=c;
+  while(true){var nr=pr+dr,nc=pc+dc,cell=cellAt(G,nr,nc);
+   if(!inB(nr,nc)||!cell||topOf(cell)!=="fire")break;
+   line.push([nr,nc]);if(isBlaze(cell))blaze=true;pr=nr;pc=nc;}
+  var posEnd=[pr,pc],posCount=line.length-1;
+  pr=r;pc=c;
+  while(true){var nr2=pr-dr,nc2=pc-dc,cell2=cellAt(G,nr2,nc2);
+   if(!inB(nr2,nc2)||!cell2||topOf(cell2)!=="fire")break;
+   line.push([nr2,nc2]);if(isBlaze(cell2))blaze=true;pr=nr2;pc=nc2;}
+  var negEnd=[pr,pc],negCount=line.length-1-posCount;
+  if(posCount+negCount===0)return; /* 沒接上既有火連線 */
+  var sides=[];
+  if(posCount>0)sides.push([posEnd,dr,dc]);   /* 正端外生火 */
+  if(negCount>0)sides.push([negEnd,-dr,-dc]); /* 負端外生火；新火在端點時只有另一邊 */
+  sides.forEach(function(sd){
+   var end=sd[0],sr=sd[1],sc=sd[2];
+   var spots=[[end[0]+sr,end[1]+sc]];
+   if(blaze)spots.push([end[0]+sr*2,end[1]+sc*2]); /* 烈焰額外產一火 */
+   spots.forEach(function(sp){targets[sp[0]+","+sp[1]]=sp;});
+  });
+ });
+ for(var k in targets){
+  var tr=targets[k][0],tc=targets[k][1];
+  if(!inB(tr,tc)||sageAt(G,tr,tc)>=0)continue;
+  if(cellAt(G,tr,tc))continue; /* 端點外被佔不生 */
+  if(!takeFromBag(G,"fire"))continue;
+  G.board[tr][tc]={s:["fire"]};made.push([tr,tc]);
  }
- if(made.length)setLog(G,seatName+" 的火牆蔓延，自動生成 "+made.length+" 個火元素。");
+ if(made.length)setLog(G,seatName+" 的火連線頭尾生長，自動生成 "+made.length+" 個火元素。");
  return made;
 }
 function waterComponent(G,r,c){
+ /* 相連含斜（八方向） */
  var seen={},stack=[[r,c]],out=[];seen[r+","+c]=1;
  while(stack.length){var cur=stack.pop();out.push(cur);
-  var dirs=[[1,0],[-1,0],[0,1],[0,-1]];
-  for(var i=0;i<4;i++){var nr=cur[0]+dirs[i][0],nc=cur[1]+dirs[i][1],k=nr+","+nc;
+  for(var dr=-1;dr<=1;dr++)for(var dc=-1;dc<=1;dc++){
+   if(!dr&&!dc)continue;var nr=cur[0]+dr,nc=cur[1]+dc,k=nr+","+nc;
    if(inB(nr,nc)&&!seen[k]&&topOf(cellAt(G,nr,nc))==="water"){seen[k]=1;stack.push([nr,nc]);}}}
  return out;
 }
-function riverDirs(G,cells){
- var inSet={};cells.forEach(function(x){inSet[x[0]+","+x[1]]=1;});
- var dirs=[["up","往上流",-1,0],["down","往下流",1,0],["left","往左流",0,-1],["right","往右流",0,1]],out=[];
- dirs.forEach(function(d){
-  var ok=true;
-  cells.forEach(function(x){var r=x[0]+d[2],c=x[1]+d[3];
-   if(!inB(r,c)){ok=false;return;}
-   if(inSet[r+","+c])return;
-   if(sageAt(G,r,c)>=0){ok=false;return;}
-   var cell=cellAt(G,r,c);
-   if(cell){var t=topOf(cell);
-    if(t==="fire")return;
-    if(G.silver==="wood"&&t==="wood")return;
-    ok=false;}
-  });
-  if(ok)out.push(d[0]);
- });
+function makeSnake(G,r,c){
+ /* 以新水為蛇頭；蛇尾先收離蛇頭最遠的水，形狀由玩家逐步轉向決定 */
+ var comp=waterComponent(G,r,c);
+ if(comp.length<2)return null;
+ var dist={};dist[r+","+c]=0;var queue=[[r,c]];
+ while(queue.length){var cur=queue.shift();
+  for(var dr=-1;dr<=1;dr++)for(var dc=-1;dc<=1;dc++){
+   if(!dr&&!dc)continue;var nr=cur[0]+dr,nc=cur[1]+dc,k=nr+","+nc;
+   if(inB(nr,nc)&&dist[k]===undefined&&topOf(cellAt(G,nr,nc))==="water"){
+    dist[k]=dist[cur[0]+","+cur[1]]+1;queue.push([nr,nc]);}}}
+ var tailFirst=comp.slice().sort(function(a,b){
+  return (dist[b[0]+","+b[1]]||0)-(dist[a[0]+","+a[1]]||0);});
+ return{type:"river",seat:-1,cells:comp,queue:tailFirst,head:[r,c],
+  stepsLeft:comp.length,total:comp.length};
+}
+function snakeDests(G,p){
+ var out=[],tail=p.queue.length?p.queue[0]:null;
+ for(var dr=-1;dr<=1;dr++)for(var dc=-1;dc<=1;dc++){
+  if(!dr&&!dc)continue;var r=p.head[0]+dr,c=p.head[1]+dc;
+  if(!inB(r,c)||sageAt(G,r,c)>=0)continue;
+  var cell=cellAt(G,r,c);
+  if(!cell)out.push([r,c]);
+  else if(topOf(cell)==="fire")out.push([r,c]);       /* 水剋火 */
+  else if(G.silver==="wood"&&topOf(cell)==="wood")out.push([r,c]);
+  else if(tail&&tail[0]===r&&tail[1]===c)out.push([r,c]); /* 自己蛇尾將收回的格 */
+ }
  return out;
 }
-function applyRiver(G,pending,dir,seatName){
- if(dir==="none"){setLog(G,seatName+" 選擇河流不流動。");return;}
- var d={up:[-1,0],down:[1,0],left:[0,-1],right:[0,1]}[dir];
- var cells=pending.cells,inSet={};cells.forEach(function(x){inSet[x[0]+","+x[1]]=1;});
- var dest=cells.map(function(x){return[x[0]+d[0],x[1]+d[1]];});
- var hitWood=false;
- dest.forEach(function(x){if(!inSet[x[0]+","+x[1]]&&topOf(cellAt(G,x[0],x[1]))==="wood")hitWood=true;});
- cells.forEach(function(x){G.board[x[0]][x[1]]=null;});
- if(hitWood&&G.silver==="wood"){
-  var n=cells.length;for(var i=0;i<n;i++)returnToBag(G,"water");
-  var placed=0;
-  dest.forEach(function(x){var cell=cellAt(G,x[0],x[1]);
-   if(cell&&topOf(cell)==="fire")returnToBag(G,"fire");
-   if(takeFromBag(G,"wood")){G.board[x[0]][x[1]]={s:["wood"]};placed++;}
-   else G.board[x[0]][x[1]]=null;});
-  setLog(G,seatName+" 的河流流經木，河道水被移除，改放 "+placed+" 個木元素。");
- }else{
-  dest.forEach(function(x){var cell=cellAt(G,x[0],x[1]);
-   if(cell&&topOf(cell)==="fire")returnToBag(G,"fire");
-   G.board[x[0]][x[1]]={s:["water"]};});
-  setLog(G,seatName+" 讓河流流動一格（"+cells.length+" 個水元素整條移動）。");
+function snakeStep(G,p,r,c,seatName){
+ var ok=snakeDests(G,p).some(function(d){return d[0]===r&&d[1]===c;});
+ if(!ok)return false;
+ var tail=p.queue.length?p.queue.shift():null;
+ var destCell=cellAt(G,r,c);
+ var intoWood=!!(destCell&&G.silver==="wood"&&topOf(destCell)==="wood");
+ var intoTail=!!(tail&&tail[0]===r&&tail[1]===c);
+ if(tail&&!intoTail){
+  var tc=cellAt(G,tail[0],tail[1]);
+  if(tc&&topOf(tc)==="water")G.board[tail[0]][tail[1]]=null;
  }
+ if(destCell&&topOf(destCell)==="fire")returnToBag(G,"fire");
+ if(intoWood){
+  /* 蛇頭進木：該格水移除改放木（木留在原格），蛇身少一格 */
+  setLog(G,seatName+" 的水蛇經過木，蛇頭格改放木元素。");
+ }else{
+  G.board[r][c]={s:["water"]};
+  p.queue.push([r,c]);
+ }
+ p.head=[r,c];p.stepsLeft--;
+ if(p.stepsLeft>0)setLog(G,seatName+" 的水蛇移動中（還可移動 "+p.stepsLeft+" 步，點蛇頭旁綠框格轉向）。");
+ else setLog(G,seatName+" 的水蛇移動完成（共 "+p.total+" 步），形狀自由決定。");
+ return true;
 }
 function metalEffect(G,r,c,mode,seatName){
  var moved=0;
@@ -308,7 +365,7 @@ function applyPlace(G,seat,handIdx,r,c,opts){
  var name=H.seats[seat].name,cell=cellAt(G,r,c),t=topOf(cell);
  G.hands[seat].splice(handIdx,1);
  var desc="";
- if(cell&&(el==="earth"&&t==="earth")){cell.s.push("earth");desc=name+" 疊放土元素，形成高山。";}
+ if(cell&&(el==="earth"&&t==="earth")){cell.s.push("earth");cell.mtn=true;desc=name+" 疊放土元素，形成山脈。";}
  else if(cell&&(el==="wind"&&t==="wind")){cell.s.push("wind");desc=name+" 疊放風元素，形成 "+cell.s.length+" 層旋風。";}
  else if(cell&&G.silver==="wood"&&el==="fire"&&t==="wood"){cell.s.push("fire");desc=name+" 把火放到木上，形成烈焰。";}
  else if(cell&&G.silver==="metal"&&((el==="fire"&&t==="earth")||(el==="earth"&&t==="fire"))){
@@ -325,10 +382,22 @@ function applyPlace(G,seat,handIdx,r,c,opts){
  else{G.board[r][c]={s:[el]};desc=name+" 放下「"+EL[el].name+"」元素石。";}
  setLog(G,desc);
  if(el==="fire")fireSpread(G,r,c,name);
+ if(el==="earth"){
+  var cellNow=cellAt(G,r,c);
+  if(cellNow&&topOf(cellNow)==="earth"&&!isMountain(cellNow)){
+   var nearMtn=false;
+   for(var dr2=-1;dr2<=1;dr2++)for(var dc2=-1;dc2<=1;dc2++){
+    if(!dr2&&!dc2)continue;
+    if(isMountain(cellAt(G,r+dr2,c+dc2)))nearMtn=true;}
+   if(nearMtn){cellNow.mtn=true;setLog(G,name+" 的土與山脈相連，也變成山脈。");}
+  }
+  var chained=mountainChain(G,r,c);
+  if(chained)setLog(G,name+" 的山脈連鎖，相鄰土連線 "+chained+" 格也變成山脈。");
+ }
  if(el==="water"&&!G.pending){
-  var comp=waterComponent(G,r,c);
-  if(comp.length>=2){var dirs=riverDirs(G,comp);
-   if(dirs.length)G.pending={type:"river",seat:seat,cells:comp,dirs:dirs};}
+  var snake=makeSnake(G,r,c);
+  if(snake){snake.seat=seat;G.pending=snake;
+   setLog(G,name+" 的水相連共 "+snake.total+" 個，以新水為蛇頭可像貪食蛇移動 "+snake.total+" 步（點蛇頭旁綠框格，或按不移動）。");}
  }
  if(el==="electric"&&!G.pending){
   var others=0;for(var a=0;a<10;a++)for(var b=0;b<10;b++)
@@ -341,8 +410,16 @@ function applyPlace(G,seat,handIdx,r,c,opts){
 function resolvePending(G,seat,choice,r,c){
  var p=G.pending;if(!p||p.seat!==seat)return false;
  var name=H.seats[seat].name;
- if(p.type==="river"){if(choice!=="none"&&p.dirs.indexOf(choice)<0)return false;
-  G.pending=null;applyRiver(G,p,choice,name);return true;}
+ if(p.type==="river"){
+  if(choice==="none"||choice==="stop"){G.pending=null;
+   setLog(G,name+(p.stepsLeft===p.total?" 選擇水蛇不移動。":" 提前結束水蛇移動。"));return true;}
+  if(choice==="cell"){
+   if(!snakeStep(G,p,r,c,name))return false;
+   if(p.stepsLeft<=0||snakeDests(G,p).length===0){
+    if(p.stepsLeft>0)setLog(G,name+" 的水蛇無路可走，移動結束。");
+    G.pending=null;}
+   return true;}
+  return false;}
  if(p.type==="electric"){
   if(choice==="skip"){G.pending=null;setLog(G,name+" 不移除既有電元素。");return true;}
   if(topOf(cellAt(G,r,c))==="electric"&&!(p.skipCell[0]===r&&p.skipCell[1]===c)){
@@ -401,12 +478,14 @@ function handleAction(seat,a){
   if(!applyPlace(G,seat,a.idx,a.r,a.c,{metalMode:a.metalMode}))return;
  }
  else if(a.k==="move"){
-  if(G.phase!=="act"||G.pending||G.movesLeft<=0)return;
+  if(G.phase!=="act"||G.pending)return;
   var moves=legalMoves(G,seat),ok=null;
   moves.forEach(function(m){if(m.r===a.r&&m.c===a.c)ok=m;});
   if(!ok)return;
-  G.pos[seat]={r:a.r,c:a.c};G.movesLeft--;
-  setLog(G,name+(ok.jump?" 乘風跳躍（旋風 "+ok.jump+" 層）":" 移動仙人")+"，剩 "+G.movesLeft+" 步。");
+  if(!ok.jump&&G.movesLeft<=0)return; /* 跨風免費，不耗步 */
+  G.pos[seat]={r:a.r,c:a.c};
+  if(!ok.jump)G.movesLeft--;
+  setLog(G,name+(ok.jump?(" 跨"+(ok.jump>=2?"旋風":"風")+"免費跳躍（"+ok.jump+" 層，不耗步）"):" 移動仙人")+"，剩 "+G.movesLeft+" 步。");
  }
  else if(a.k==="pending"){
   if(!resolvePending(G,seat,a.choice,a.r,a.c))return;
@@ -455,11 +534,18 @@ function botStep(){
  if(G.pending){
   var p=G.pending;
   if(p.type==="river"){
-   var bestDir="none",bestScore=-1e9;
-   p.dirs.concat(["none"]).forEach(function(d){
-    var g2=cloneG(G);g2.pending=null;applyRiver(g2,p,d,"");
-    var sc=evalBoard(g2,seat);if(sc>bestScore){bestScore=sc;bestDir=d;}});
-   handleAction(seat,{k:"pending",choice:bestDir});return;
+   var dests=snakeDests(G,p);
+   if(!dests.length){handleAction(seat,{k:"pending",choice:"stop"});return;}
+   var curSc=evalBoard(G,seat),bestD=null,bestScore=-1e9;
+   dests.forEach(function(d){
+    var g2=cloneG(G);var p2=g2.pending;
+    if(!snakeStep(g2,p2,d[0],d[1],""))return;
+    var sc=evalBoard(g2,seat)+Math.random()*(diff==="easy"?20:1);
+    if(sc>bestScore){bestScore=sc;bestD=d;}});
+   if(bestD&&(diff==="easy"||bestScore>=curSc-1||p.stepsLeft===p.total))
+    handleAction(seat,{k:"pending",choice:"cell",r:bestD[0],c:bestD[1]});
+   else handleAction(seat,{k:"pending",choice:"stop"});
+   return;
   }
   if(p.type==="electric"||p.type==="corrode"){
    var want=p.type==="electric"?"electric":"metal",found=null;
@@ -505,7 +591,7 @@ function botStep(){
    if(sc>bestScore){bestScore=sc;best=m;}
   });
   var curScore=evalBoard(G,seat);
-  if(hand.length===0&&(bestScore>curScore+0.5||ownMoves.length<=2||diff==="easy")){
+  if(hand.length===0&&(bestScore>curScore+0.5||(ownMoves.length<=2&&!best.jump)||(diff==="easy"&&!best.jump))){
    handleAction(seat,{k:"move",r:best.r,c:best.c});return;
   }
   if(hand.length>0&&ownMoves.length<=1){
@@ -776,21 +862,35 @@ function copyInvite(){
  var url=location.origin+location.pathname+"?room="+encodeURIComponent(C.code);
  copyText(url,"邀請連結");
 }
-function showElInfo(el){toast(EL[el].name+"："+EL[el].desc,5600);}
+function openSkill(title,body){
+ var m=document.getElementById("skillModal");
+ m.innerHTML='<div class="skill-modal" onclick="if(event.target===this)closeSkill()">'
+ +'<div class="skill-card" role="dialog" aria-label="'+esc(title)+'"><h3>'+esc(title)+'</h3><div>'+esc(body)+'</div>'
+ +'<div class="row"><button class="primary" onclick="closeSkill()">知道了</button></div></div></div>';
+}
+function closeSkill(){document.getElementById("skillModal").innerHTML="";}
+function showElInfo(el){openSkill(EL[el].name+"元素技能",EL[el].desc);}
 function showCellInfo(r,c){
  var G=H.G,si=sageAt(G,r,c),cell=cellAt(G,r,c);
- if(si>=0){toast(H.seats[si].name+(si===C.mySeat?"（你）":"")+" 的仙人",3600);return;}
+ if(si>=0){var under=cellAt(G,r,c);
+  openSkill(H.seats[si].name+(si===C.mySeat?"（你）":"")+" 的仙人",
+   under&&topOf(under)==="wind"?"仙人正停在風元素上。"+EL.wind.desc:"包圍下一順位玩家的仙人、讓他無法移動即可獲勝。");return;}
  if(!cell)return;
  var t=topOf(cell),extra="";
- if(isMountain(cell))extra="（高山：土疊土，不可被取代，阻止斜切）";
+ if(isMountain(cell))extra="（山脈：不可被取代，仙人不可走斜跨過）";
  else if(isBlaze(cell))extra="（烈焰：火在木上）";
- else if(t==="wind"&&cell.s.length>=2)extra="（旋風 "+cell.s.length+" 層，可一次跳 "+cell.s.length+" 格）";
- else if(t==="wind"&&isStormWind(G,r,c))extra="（風暴：與電相鄰，仙人無法跳躍此風）";
- toast(EL[t].name+extra+"："+EL[t].desc,5600);
+ else if(t==="wind"&&cell.s.length>=2)extra="（旋風 "+cell.s.length+" 層，跨過免費跳到 "+cell.s.length+" 格外）";
+ else if(t==="wind"&&isStormWind(G,r,c))extra="（風暴：與電相鄰，仙人無法免費跨越此風）";
+ openSkill(EL[t].name+"元素技能"+extra,EL[t].desc);
 }
 function clickCell(r,c){
  if(!H||!H.G)return;
  var G=H.G,myAct=G.turn===C.mySeat&&G.phase==="act";
+ if(myAct&&G.pending&&G.pending.type==="river"){
+  var isDest2=snakeDests(G,G.pending).some(function(d){return d[0]===r&&d[1]===c;});
+  if(isDest2){sendAction({k:"pending",choice:"cell",r:r,c:c});return;}
+  showCellInfo(r,c);return;
+ }
  if(myAct&&G.pending&&(G.pending.type==="electric"||G.pending.type==="corrode")){
   var want=G.pending.type==="electric"?"electric":"metal";
   if(topOf(cellAt(G,r,c))===want&&!(G.pending.skipCell&&G.pending.skipCell[0]===r&&G.pending.skipCell[1]===c)){
@@ -853,20 +953,20 @@ function rulesHtml(){
  +'<p><b>目標：</b>操控元素包圍下一順位玩家的仙人，讓他無法移動，你就獲勝。2–4 人，棋盤 10×10，中央格子放仙人與元素石；邊框四角圓章刻著火（左上）、水（右上）、土（右下）、風（左下），四邊箭頭表示相剋方向（水剋火、火剋風、風剋土、土剋水，箭頭指向被剋的元素），不佔格。</p>'
  +'<p><b>起始：</b>2 人仙人在中央上下相對；3–4 人在距邊內縮兩格的四個對稱格（3 人空一角）。先手隨機，順時針進行。基礎元素石火、水、土、風各 30 個入袋；銀元素擴充由房主選不用／電／木／金一種，銀石 30 個代表該元素，免疫基礎取代。</p>'
  +'<p><b>回合：</b>先選抽石數 0–4，移動上限＝5－抽數（例：抽 3 石最多移 2 步）。抽石後擺石與移動可任意穿插分段，按「結束回合」交給下一位；未擺的石回袋。</p>'
- +'<p><b>移動：</b>八方向每步一格、可轉向，不可進／穿元素石或仙人格（風跳例外）。</p>'
+ +'<p><b>移動：</b>八方向每步一格、可轉向。風不擋路，可走進並停在風格；仙人旁有風可跨過免費移動一格，跨旋風免費跳到等同層數格外，都不消耗移動步數。其他元素石、山脈與仙人格不可進；斜走時兩側任一是山脈就不可斜切跨過。</p>'
  +'<p><b>擺石：</b>任意空格，不可放仙人格。相剋取代：火剋風、風剋土、土剋水、水剋火；取代最上層，被取代的石回袋。</p>'
  +'<ul>'
  +'<li><b>火：</b>'+EL.fire.desc+'</li>'
  +'<li><b>水：</b>'+EL.water.desc+'</li>'
  +'<li><b>土：</b>'+EL.earth.desc+'</li>'
- +'<li><b>風：</b>'+EL.wind.desc+'單個風仍是障礙，仙人不可直接走進風格。</li>'
+ +'<li><b>風：</b>'+EL.wind.desc+'</li>'
  +'<li><b>電（銀）：</b>'+EL.electric.desc+'</li>'
  +'<li><b>木（銀）：</b>'+EL.wood.desc+'</li>'
  +'<li><b>金（銀）：</b>'+EL.metal.desc+'</li>'
  +'</ul>'
- +'<p><b>勝負：</b>輪到某人時仙人八方向全堵、無合法移動（含風跳），被困者的上家立即獲勝。</p>'
- +'<p><b>供應：</b>袋空只能抽剩餘數量；火牆等自動生成的石供應不足時不生成。</p>'
- +'<p class="sub">實作註記：起始格位置、火牆八方向蔓延、被取代石回袋、高山斜切判定、金吸引／排斥一格等細節，依 2Plus 商品頁與照片規則整理，說明書未明處採上述方式。</p>'
+ +'<p><b>勝負：</b>輪到某人時仙人無任何合法移動（走進風格、跨風免費跳都算移動，風不算阻擋），被困者的上家立即獲勝。</p>'
+ +'<p><b>供應：</b>袋空只能抽剩餘數量；火連線頭尾自動生成的火供應不足時不生成。</p>'
+ +'<p class="sub">實作註記：元素技能依照片規則——火連線頭尾生長（新火在頭／尾只另一邊生）、水相連含斜以新水為蛇頭移動等同相連格數、風不擋路且跨風免費、土疊山脈並相鄰連鎖擋斜切。被取代石回袋；金吸引／排斥一格等銀元素細節依商品頁整理。</p>'
  +'</div></details>';
 }
 function legendHtml(silver){
@@ -926,6 +1026,9 @@ function boardHtml(G){
    for(var r=0;r<10;r++)for(var c=0;c<10;c++)if(canPlace(G,el,r,c))placeSet[r+","+c]=1;
   }
  }
+ if(myTurn&&G.pending&&G.pending.type==="river"){
+  snakeDests(G,G.pending).forEach(function(d){placeSet[d[0]+","+d[1]]=1;});
+ }
  if(myTurn&&G.pending&&(G.pending.type==="electric"||G.pending.type==="corrode")){
   var want=G.pending.type==="electric"?"electric":"metal";
   for(var a=0;a<10;a++)for(var b=0;b<10;b++)
@@ -937,10 +1040,11 @@ function boardHtml(G){
   var cell=cellAt(G,r2,c2),si=sageAt(G,r2,c2),inner="";
   if(si>=0){
    var nm=H.seats[si].name;
-   inner='<span class="sage" style="background:'+SAGE_COLORS[si]+'"><span class="hat">仙</span><span class="ini">'+esc(nm.slice(0,1))+'</span></span>';
+   inner='<span class="sage" style="background:'+SAGE_COLORS[si]+'"><span class="hat">仙</span><span class="ini">'+esc(nm.slice(0,1))+'</span>'
+    +(cell&&topOf(cell)==="wind"?'<span class="onwind">風上</span>':"")+'</span>';
   }else if(cell){
    var t=topOf(cell),tag="";
-   if(isMountain(cell))tag="高山";
+   if(isMountain(cell))tag="山脈";
    else if(isBlaze(cell))tag="烈焰";
    else if(t==="wind"&&cell.s.length>=2)tag="旋風";
    else if(t==="wind"&&isStormWind(G,r2,c2))tag="風暴";
@@ -949,7 +1053,7 @@ function boardHtml(G){
     +(tag?'<span class="tag">'+tag+'</span>':"")+'</span>';
   }
   var cls="cell"+(placeSet[r2+","+c2]?" hl":"")+(moveSet[r2+","+c2]?" hlmove":"");
-  var what=si>=0?(H.seats[si].name+" 的仙人"):cell?(EL[topOf(cell)].name+"元素石，點看技能"):"空格";
+  var what=si>=0?(H.seats[si].name+" 的仙人"+(cell&&topOf(cell)==="wind"?"，停在風元素上":"")):cell?(EL[topOf(cell)].name+"元素石"+(isMountain(cell)?"（山脈）":"")+"，點看技能"):"空格";
   cells+='<button class="'+cls+'" aria-label="第'+(r2+1)+'列第'+(c2+1)+'行，'+esc(what)+'" onclick="clickCell('+r2+','+c2+')">'+inner+'</button>';
  }
  function corner(cls,el){return '<button class="corner '+cls+'" style="background:'+EL[el].color+'" title="'+EL[el].name+'（點看技能）" aria-label="'+EL[el].name+'元素，點看技能" onclick="showElInfo(\''+el+'\')">'+icon(el)+'<span class="cl">'+EL[el].name+'</span></button>';}
@@ -971,7 +1075,7 @@ function gameHtml(){
  var status="";
  if(G.phase==="over")status="對局結束："+H.seats[G.winner].name+" 獲勝！"+H.seats[G.trapped].name+" 的仙人被包圍無法移動。";
  else if(myTurn&&G.phase==="choose")status="你的回合：先選抽幾個元素石（0–4，同一個按鈕按兩次確認），移動上限＝5－抽數。";
- else if(myTurn&&G.pending)status="你的回合："+(G.pending.type==="river"?"河流形成，選流動方向或不流。":G.pending.type==="electric"?"點一個既有電元素移除，或按不移除。":"點一個金元素腐蝕移除，或按跳過。");
+ else if(myTurn&&G.pending)status="你的回合："+(G.pending.type==="river"?("水相連共 "+G.pending.total+" 個，水蛇還可移動 "+G.pending.stepsLeft+" 步：點蛇頭旁綠框格轉向，或按不移動／提前結束。"):G.pending.type==="electric"?"點一個既有電元素移除，或按不移除。":"點一個金元素腐蝕移除，或按跳過。");
  else if(myTurn)status="你的回合：擺石與移動可任意穿插。剩 "+G.movesLeft+" 步、未擺 "+G.hands[C.mySeat].length+" 石。";
  else status="輪到 "+H.seats[G.turn].name+" 行動…";
  var html='<div class="status"><div class="big">'+esc(status)+'</div>'
@@ -1006,16 +1110,13 @@ function gameHtml(){
   }
  }else if(myTurn&&G.pending){
   if(G.pending.type==="river"){
-   var dirNames={up:"往上流",down:"往下流",left:"往左流",right:"往右流"};
-   G.pending.dirs.forEach(function(d){
-    actions+='<button class="abtn primary" onclick="sendAction({k:\'pending\',choice:\''+d+'\'})"><span class="ic">河</span><span>'+dirNames[d]+'<small>整條河流移動一格，另一端收回</small></span></button>';
-   });
-   actions+='<button class="abtn" onclick="sendAction({k:\'pending\',choice:\'none\'})"><span class="ic">停</span><span>河流不流<small>保持原位</small></span></button>';
+   actions+='<div class="draw-hint">水蛇移動：以新水為蛇頭，還可移動 '+G.pending.stepsLeft+'／'+G.pending.total+' 步。點棋盤上蛇頭旁的綠框格，每步蛇頭進一格、蛇尾收一格，可轉向自由決定形狀。</div>'
+   +'<button class="abtn" onclick="sendAction({k:\'pending\',choice:\'stop\'})"><span class="ic">停</span><span>'+(G.pending.stepsLeft===G.pending.total?"水蛇不移動":"提前結束移動")+'<small>保持目前形狀，繼續本回合</small></span></button>';
   }else{
    actions+='<button class="abtn" onclick="sendAction({k:\'pending\',choice:\'skip\'})"><span class="ic">跳</span><span>'+(G.pending.type==="electric"?"不移除電元素":"跳過腐蝕")+'<small>或點棋盤上高亮的格子</small></span></button>';
   }
  }else if(myTurn){
-  actions+='<button class="abtn'+(C.mode==="move"?" primary":"")+'" onclick="C.mode=\'move\';C.selStone=-1;render()"><span class="ic">移</span><span>移動仙人<small>剩 '+G.movesLeft+' 步，點藍框格（含風跳）</small></span></button>'
+  actions+='<button class="abtn'+(C.mode==="move"?" primary":"")+'" onclick="C.mode=\'move\';C.selStone=-1;render()"><span class="ic">移</span><span>移動仙人<small>剩 '+G.movesLeft+' 步，點藍框格；可走進風格，跨風／旋風免費跳</small></span></button>'
   +'<button class="abtn'+(C.mode==="place"?" primary":"")+'" onclick="C.mode=\'place\';render()"><span class="ic">擺</span><span>擺元素石<small>先點下方石，再點綠框格</small></span></button>';
   if(G.silver==="metal")
    actions+='<div class="seg"><button class="'+(C.metalMode==="attract"?"sel":"")+'" onclick="C.metalMode=\'attract\';render()">金：吸引</button>'
