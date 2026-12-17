@@ -137,7 +137,7 @@ var EL={
  fire:{name:"火",color:"#c93a26",desc:"火放在火元素的連線上（橫／直／斜成一直線相連）時，連線頭尾兩端外各增加一個火元素；如果新火本身在連線的頭或尾，則只有另一邊會生。端點外被佔或出界不生，生成的火取自袋中。火剋風。"},
  water:{name:"水",color:"#2470c9",desc:"水放置後看相連的水元素有幾個（含斜相連）：以新放置的水為蛇頭，像貪食蛇一樣移動等同相連格數的步數，每步蛇頭進一格、蛇尾收一格，可八方向轉向、移動完形狀自由決定；也可選擇不移動。水剋火。"},
  earth:{name:"土",color:"#5a4632",desc:"兩個土疊在一起形成山脈；與山脈相鄰（含斜）的土元素連線也會變成山脈並連鎖。山脈不可被相剋取代、仙人不可走進，也無法走斜跨過山脈（斜走時兩側任一是山脈就擋住）。土剋水。"},
- wind:{name:"風",color:"#8d9299",desc:"仙人不能踩在任何元素石上，包含風石也不能停留；但風不擋跨越，仙人旁邊有風元素時，可跨過風免費移動到另一邊的空格（不消耗移動步數）。風可疊 2–4 個形成旋風，跨過旋風時免費跳到等同旋風大小的格數外的空格，落點也必須是空格。風剋土。"},
+ wind:{name:"風",color:"#8d9299",desc:"仙人只能踩空格：人物（其他仙人）跟棋子（任何元素石）都不能踩、不能停留，包含風石也不能停；但風不擋跨越，仙人旁邊有風元素時，可跨過風免費移動到另一邊的空格（不消耗移動步數，落點必須是空格且沒有仙人）。風可疊 2–4 個形成旋風，跨過旋風時免費跳到等同旋風大小的格數外的空格，落點同樣必須是空格且無人。風剋土。"},
  electric:{name:"電",color:"#7b4fc9",desc:"銀元素・電：可替換任意基礎元素；與風相鄰形成風暴，仙人無法免費跨越該風（也不能踩在風石上）；放置電時可移除一個既有電。"},
  wood:{name:"木",color:"#3d8a4a",desc:"銀元素・木：火放木上形成烈焰，火連線生長經過烈焰時額外多生一火；水蛇移動時蛇頭進木格，該格的水移除、改放木。"},
  metal:{name:"金",color:"#b8b0a0",desc:"銀元素・金：放置前選吸引／排斥，相鄰同線金石拉近／推遠一格；火與土疊放熔煉出金；風與水疊放腐蝕移除一金。"}
@@ -183,6 +183,8 @@ function topOf(cell){return cell&&cell.s.length?cell.s[cell.s.length-1]:null;}
 function isMountain(cell){return !!cell&&topOf(cell)==="earth"&&(!!cell.mtn||cell.s.length>=2);}
 function isBlaze(cell){return !!cell&&cell.s.length>=2&&cell.s[0]==="wood"&&topOf(cell)==="fire";}
 function sageAt(G,r,c){for(var i=0;i<G.pos.length;i++)if(G.pos[i].r===r&&G.pos[i].c===c)return i;return -1;}
+/* 空格＝界內、沒有任何元素石、也沒有任何仙人；仙人只能踩這種格子 */
+function isEmptyCell(G,r,c){return inB(r,c)&&!cellAt(G,r,c)&&sageAt(G,r,c)<0;}
 function isStormWind(G,r,c){ /* 風與電相鄰 = 風暴，不可跳 */
  for(var dr=-1;dr<=1;dr++)for(var dc=-1;dc<=1;dc++){if(!dr&&!dc)continue;
   if(topOf(cellAt(G,r+dr,c+dc))==="electric")return true;}return false;}
@@ -199,12 +201,12 @@ function legalMoves(G,seat){
   if(!dr&&!dc)continue;var r=p.r+dr,c=p.c+dc;if(!inB(r,c))continue;
   var diagBlocked=(dr&&dc&&(isMountain(cellAt(G,p.r+dr,p.c))||isMountain(cellAt(G,p.r,p.c+dc))));
   var cell=cellAt(G,r,c);
-  /* 仙人不能踩在任何元素石上（含風石）：移動落點只能是空格（耗一步） */
-  if(sageAt(G,r,c)<0&&!cell&&!diagBlocked)add(r,c,0);
-  /* 風不擋跨越但不能停：旁邊有風（非風暴）免費跳到風另一邊空格，旋風跳等同層數格外，不耗步 */
+  /* 仙人只能踩空格：人物（其他仙人）跟棋子（任何元素石含風）都不能踩、不能停留（耗一步） */
+  if(isEmptyCell(G,r,c)&&!diagBlocked)add(r,c,0);
+  /* 風不擋跨越但不能停：旁邊有風（非風暴）免費跳到風另一邊，旋風跳等同層數格外，不耗步；落點必須是空格且無人 */
   if(cell&&topOf(cell)==="wind"&&!isStormWind(G,r,c)&&!diagBlocked){
    var k=cell.s.length,lr=p.r+dr*(k+1),lc=p.c+dc*(k+1);
-   if(inB(lr,lc)&&sageAt(G,lr,lc)<0&&!cellAt(G,lr,lc))add(lr,lc,k);
+   if(isEmptyCell(G,lr,lc))add(lr,lc,k);
   }
  }
  return out;
@@ -890,7 +892,7 @@ function showCellInfo(r,c){
  var G=H.G,si=sageAt(G,r,c),cell=cellAt(G,r,c);
  if(si>=0){
   openSkill(H.seats[si].name+(si===C.mySeat?"（你）":"")+" 的仙人",
-   "包圍下一順位玩家的仙人、讓他無法移動即可獲勝。仙人不能踩在任何元素石上，風可跨過但不能停。");return;}
+   "包圍下一順位玩家的仙人、讓他無法移動即可獲勝。仙人只能踩空格，人物（其他仙人）跟棋子（任何元素石）都不能踩、不能停留；風可跨過但不能停，跨風落點也必須是空格且無人。");return;}
  if(!cell)return;
  var t=topOf(cell),extra="";
  if(isMountain(cell))extra="（山脈：不可被取代，仙人不可走斜跨過）";
@@ -922,7 +924,8 @@ function clickCell(r,c){
   }
  }
  if(myAct&&!G.pending&&C.mode==="move"){
-  var isDest=legalMoves(G,C.mySeat).some(function(m){return m.r===r&&m.c===c;});
+  /* 藍框只框空格；剩 0 步時只有跨風／旋風的免費落點（同樣必須是空格且無人）可點 */
+  var isDest=legalMoves(G,C.mySeat).some(function(m){return m.r===r&&m.c===c&&(m.jump>0||G.movesLeft>0);});
   if(isDest){sendAction({k:"move",r:r,c:c});return;}
  }
  /* 非合法擺放／移動／移除目標時，點棋盤上的元素石看技能、點仙人看名字 */
@@ -969,7 +972,7 @@ function rulesHtml(){
  +'<p><b>目標：</b>操控元素包圍下一順位玩家的仙人，讓他無法移動，你就獲勝。2–4 人，棋盤 10×10，中央格子放仙人與元素石；邊框四角圓章刻著火（左上）、水（右上）、土（右下）、風（左下），四邊箭頭表示相剋方向（水剋火、火剋風、風剋土、土剋水，箭頭指向被剋的元素），不佔格。</p>'
  +'<p><b>起始：</b>2 人仙人在中央上下相對；3–4 人在距邊內縮兩格的四個對稱格（3 人空一角）。先手隨機，順時針進行。基礎元素石火、水、土、風各 30 個入袋；銀元素擴充由房主選不用／電／木／金一種，銀石 30 個代表該元素，免疫基礎取代。</p>'
  +'<p><b>回合：</b>先選抽石數 0–4，移動上限＝5－抽數（例：抽 3 石最多移 2 步）。抽石後擺石與移動可任意穿插分段，按「結束回合」交給下一位；未擺的石回袋。走錯可按右側「上一步」退回上一個動作（位置、剩餘步數、棋盤與手牌一起還原，可連按退到回合開始；抽石確認後不能退抽石，結束回合後不能退上一位）。</p>'
- +'<p><b>移動：</b>八方向每步一格、可轉向。仙人不能踩在任何元素石上（包含風石也不能停留），移動落點只能是空格。仙人旁有風可跨過風免費移動到另一邊空格，跨旋風免費跳到等同層數格外的空格，都不消耗移動步數；風本身不擋跨越，但不能停。山脈與仙人格不可進；斜走時兩側任一是山脈就不可斜切跨過。</p>'
+ +'<p><b>移動：</b>八方向每步一格、可轉向。<b>仙人只能踩空格：人物（其他仙人）跟棋子（任何元素石，包含風、旋風、山脈與銀元素）都不能踩、不能停留</b>，移動藍框只會框空格。仙人旁有風可跨過風免費移動到另一邊空格，跨旋風免費跳到等同層數格外的空格，都不消耗移動步數，落點也必須是空格且沒有仙人；風本身不擋跨越，但不能停。斜走時兩側任一是山脈就不可斜切跨過。</p>'
  +'<p><b>擺石：</b>任意空格，不可放仙人格。相剋取代：火剋風、風剋土、土剋水、水剋火；取代最上層，被取代的石回袋。</p>'
  +'<ul>'
  +'<li><b>火：</b>'+EL.fire.desc+'</li>'
@@ -980,9 +983,9 @@ function rulesHtml(){
  +'<li><b>木（銀）：</b>'+EL.wood.desc+'</li>'
  +'<li><b>金（銀）：</b>'+EL.metal.desc+'</li>'
  +'</ul>'
- +'<p><b>勝負：</b>輪到某人時仙人無任何合法移動（周圍全是元素石／仙人／邊界，且沒有跨風落點的空格），被困者的上家立即獲勝。</p>'
+ +'<p><b>勝負：</b>輪到某人時仙人無任何合法移動就算被包圍——因為仙人只能踩空格，若周圍八格全是元素石／其他仙人／邊界，且跨風／旋風的落點也不是空格（有石或有人），被困者的上家立即獲勝。</p>'
  +'<p><b>供應：</b>袋空只能抽剩餘數量；火連線頭尾自動生成的火供應不足時不生成。</p>'
- +'<p class="sub">實作註記：元素技能依照片規則——火連線頭尾生長（新火在頭／尾只另一邊生）、水相連含斜以新水為蛇頭移動等同相連格數、仙人不能踩石（含風）但可跨風免費跳到空格、土疊山脈並相鄰連鎖擋斜切。被取代石回袋；金吸引／排斥一格等銀元素細節依商品頁整理。</p>'
+ +'<p class="sub">實作註記：元素技能依照片規則——火連線頭尾生長（新火在頭／尾只另一邊生）、水相連含斜以新水為蛇頭移動等同相連格數、仙人只能踩空格（人物跟棋子都不能踩）但可跨風免費跳到空格且無人的落點、土疊山脈並相鄰連鎖擋斜切。被取代石回袋；金吸引／排斥一格等銀元素細節依商品頁整理。</p>'
  +'</div></details>';
 }
 function legendHtml(silver){
@@ -1036,7 +1039,9 @@ function boardHtml(G){
  var myTurn=G.turn===C.mySeat&&G.phase==="act";
  var moveSet={},placeSet={};
  if(myTurn&&!G.pending){
-  if(C.mode==="move")legalMoves(G,C.mySeat).forEach(function(m){moveSet[m.r+","+m.c]=1;});
+  if(C.mode==="move")legalMoves(G,C.mySeat).forEach(function(m){
+   if(m.jump>0||G.movesLeft>0)moveSet[m.r+","+m.c]=1; /* 藍框只框可踩的空格，剩 0 步只剩跨風免費落點 */
+  });
   else if(C.selStone>=0&&G.hands[C.mySeat][C.selStone]){
    var el=G.hands[C.mySeat][C.selStone];
    for(var r=0;r<10;r++)for(var c=0;c<10;c++)if(canPlace(G,el,r,c))placeSet[r+","+c]=1;
@@ -1135,7 +1140,7 @@ function gameHtml(){
   }
   actions+=undoBtn;
  }else if(myTurn){
-  actions+='<button class="abtn'+(C.mode==="move"?" primary":"")+'" onclick="C.mode=\'move\';C.selStone=-1;render()"><span class="ic">移</span><span>移動仙人<small>剩 '+G.movesLeft+' 步，點藍框空格；不能踩石，跨風／旋風免費跳到空格</small></span></button>'
+  actions+='<button class="abtn'+(C.mode==="move"?" primary":"")+'" onclick="C.mode=\'move\';C.selStone=-1;render()"><span class="ic">移</span><span>移動仙人<small>剩 '+G.movesLeft+' 步，點藍框空格；只能踩空格，不能踩人物跟棋子，跨風／旋風免費跳到空格</small></span></button>'
   +'<button class="abtn'+(C.mode==="place"?" primary":"")+'" onclick="C.mode=\'place\';render()"><span class="ic">擺</span><span>擺元素石<small>先點下方石，再點綠框格</small></span></button>';
   if(G.silver==="metal")
    actions+='<div class="seg"><button class="'+(C.metalMode==="attract"?"sel":"")+'" onclick="C.metalMode=\'attract\';render()">金：吸引</button>'
