@@ -119,7 +119,6 @@ details.card summary{cursor:pointer;font-weight:900;font-size:18px;min-height:40
 .skill-card h3{margin:0 0 8px;font-size:22px}
 .skill-card .row{margin-top:14px;justify-content:flex-end}
 .sage{position:relative}
-.sage .onwind{position:absolute;bottom:-7px;right:-9px;background:#4c5258;color:#fff;border-radius:999px;font-size:10px;font-weight:900;padding:0 6px;border:1px solid #fff;white-space:nowrap}
 .toast{position:fixed;left:50%;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateX(-50%);background:#111;color:#fff;padding:10px 18px;border-radius:999px;z-index:60;font-weight:800;max-width:92vw;text-align:center}
 </style>
 </head>
@@ -138,8 +137,8 @@ var EL={
  fire:{name:"火",color:"#c93a26",desc:"火放在火元素的連線上（橫／直／斜成一直線相連）時，連線頭尾兩端外各增加一個火元素；如果新火本身在連線的頭或尾，則只有另一邊會生。端點外被佔或出界不生，生成的火取自袋中。火剋風。"},
  water:{name:"水",color:"#2470c9",desc:"水放置後看相連的水元素有幾個（含斜相連）：以新放置的水為蛇頭，像貪食蛇一樣移動等同相連格數的步數，每步蛇頭進一格、蛇尾收一格，可八方向轉向、移動完形狀自由決定；也可選擇不移動。水剋火。"},
  earth:{name:"土",color:"#5a4632",desc:"兩個土疊在一起形成山脈；與山脈相鄰（含斜）的土元素連線也會變成山脈並連鎖。山脈不可被相剋取代、仙人不可走進，也無法走斜跨過山脈（斜走時兩側任一是山脈就擋住）。土剋水。"},
- wind:{name:"風",color:"#8d9299",desc:"風無法阻止仙人移動，仙人可走進並停在風格上；仙人旁邊有風元素時，可跨過風免費移動一格（不消耗移動步數）。風可疊 2–4 個形成旋風，跨過旋風時免費跳到等同旋風大小的格數外。風剋土。"},
- electric:{name:"電",color:"#7b4fc9",desc:"銀元素・電：可替換任意基礎元素；與風相鄰形成風暴，仙人無法免費跨越該風（仍可走進風格）；放置電時可移除一個既有電。"},
+ wind:{name:"風",color:"#8d9299",desc:"仙人不能踩在任何元素石上，包含風石也不能停留；但風不擋跨越，仙人旁邊有風元素時，可跨過風免費移動到另一邊的空格（不消耗移動步數）。風可疊 2–4 個形成旋風，跨過旋風時免費跳到等同旋風大小的格數外的空格，落點也必須是空格。風剋土。"},
+ electric:{name:"電",color:"#7b4fc9",desc:"銀元素・電：可替換任意基礎元素；與風相鄰形成風暴，仙人無法免費跨越該風（也不能踩在風石上）；放置電時可移除一個既有電。"},
  wood:{name:"木",color:"#3d8a4a",desc:"銀元素・木：火放木上形成烈焰，火連線生長經過烈焰時額外多生一火；水蛇移動時蛇頭進木格，該格的水移除、改放木。"},
  metal:{name:"金",color:"#b8b0a0",desc:"銀元素・金：放置前選吸引／排斥，相鄰同線金石拉近／推遠一格；火與土疊放熔煉出金；風與水疊放腐蝕移除一金。"}
 };
@@ -148,7 +147,7 @@ var SAGE_COLORS=["#c93a26","#2470c9","#3d8a4a","#7b4fc9"];
 var BOT_NAMES=["雲遊仙人","守山老人","聽風客","觀水翁","煉火者","踏土僧"];
 var DIFFS=[["easy","簡單"],["medium","中等"],["hard","困難"],["expert","專家"]];
 var SPEEDS=[["xslow","超慢（思考3倍）"],["slow","慢（思考2倍）"],["medium","中（思考1倍）"],["fast","快（思考0.5倍）"]];
-var BOT_DELAYS={xslow:800*3,slow:800*2,medium:800,fast:800*0.5};
+var BOT_DELAYS={xslow:2400,slow:1600,medium:800,fast:400}; /* 以中速 800ms 為 1 倍基準 */
 var SILVERS=[["none","不用銀元素"],["electric","電"],["wood","木"],["metal","金"]];
 var PEER_PREFIX="yuan-su-qi-";
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -200,15 +199,12 @@ function legalMoves(G,seat){
   if(!dr&&!dc)continue;var r=p.r+dr,c=p.c+dc;if(!inB(r,c))continue;
   var diagBlocked=(dr&&dc&&(isMountain(cellAt(G,p.r+dr,p.c))||isMountain(cellAt(G,p.r,p.c+dc))));
   var cell=cellAt(G,r,c);
-  /* 風不擋路：可走進空格或風格停留（耗一步）；山脈與其他石、仙人格不可進 */
-  if(sageAt(G,r,c)<0&&(!cell||topOf(cell)==="wind")&&!diagBlocked)add(r,c,0);
-  /* 免費跨風：旁邊有風（非風暴）跳到風外，旋風跳等同層數格外，不耗步 */
+  /* 仙人不能踩在任何元素石上（含風石）：移動落點只能是空格（耗一步） */
+  if(sageAt(G,r,c)<0&&!cell&&!diagBlocked)add(r,c,0);
+  /* 風不擋跨越但不能停：旁邊有風（非風暴）免費跳到風另一邊空格，旋風跳等同層數格外，不耗步 */
   if(cell&&topOf(cell)==="wind"&&!isStormWind(G,r,c)&&!diagBlocked){
    var k=cell.s.length,lr=p.r+dr*(k+1),lc=p.c+dc*(k+1);
-   if(inB(lr,lc)&&sageAt(G,lr,lc)<0){
-    var lc2=cellAt(G,lr,lc);
-    if(!lc2||topOf(lc2)==="wind")add(lr,lc,k);
-   }
+   if(inB(lr,lc)&&sageAt(G,lr,lc)<0&&!cellAt(G,lr,lc))add(lr,lc,k);
   }
  }
  return out;
@@ -235,6 +231,15 @@ function returnToBag(G,el){G.bag[bagKey(G,el)]=(G.bag[bagKey(G,el)]||0)+1;}
 function takeFromBag(G,el){var k=bagKey(G,el);if((G.bag[k]||0)>0){G.bag[k]--;return true;}return false;}
 function bagTotal(G){var n=0;for(var k in G.bag)n+=G.bag[k];return n;}
 function setLog(G,msg){G.lastAction=msg;G.log.unshift(msg);if(G.log.length>40)G.log.length=40;}
+/* 回合內上一步：抽石確認後，每個成功動作前存一份快照（棋盤/手牌/位置/步數/袋子/待處理） */
+function snapshotG(G){var s=JSON.parse(JSON.stringify(G));delete s.undoStack;return s;}
+function restoreG(G,snap){
+ var stack=G.undoStack||[];
+ Object.keys(G).forEach(function(k){if(k!=="undoStack")delete G[k];});
+ var copy=JSON.parse(JSON.stringify(snap));
+ Object.keys(copy).forEach(function(k){G[k]=copy[k];});
+ G.undoStack=stack;
+}
 function mountainChain(G,r,c){
  /* 山脈相鄰（含斜）的土連線變山脈並連鎖 */
  if(!isMountain(cellAt(G,r,c)))return 0;
@@ -451,7 +456,7 @@ function startGame(){
  H.G={board:board,bag:bag,silver:H.settings.silver,pos:startPositions(pc),
   hands:H.seats.map(function(){return[];}),turn:Math.floor(Math.random()*pc),
   phase:"choose",drawn:0,movesLeft:0,pending:null,winner:-1,trapped:-1,
-  lastAction:null,log:[],turnNo:1};
+  lastAction:null,log:[],turnNo:1,undoStack:[]};
  H.started=true;C.freeNote="";C.selStone=-1;C.pendingDraw=-1;C.mode="place";botSteps=0;
  setLog(H.G,"對局開始，"+H.seats[H.G.turn].name+" 先手（順時針進行）。");
  if(C.isHost)C.screen="game";
@@ -461,6 +466,9 @@ function handleAction(seat,a){
  if(!H||!H.G||H.G.phase==="over")return;
  var G=H.G;if(seat!==G.turn)return;
  var name=H.seats[seat].name;
+ if(!G.undoStack)G.undoStack=[];
+ /* 擺石/移動/待處理動作先拍快照，成功才入堆疊（失敗不留假上一步） */
+ var undoSnap=(G.phase==="act"&&(a.k==="place"||a.k==="move"||a.k==="pending"))?snapshotG(G):null;
  if(a.k==="draw"){
   if(G.phase!=="choose")return;
   var n=Math.max(0,Math.min(4,Math.floor(a.n)||0,bagTotal(G)));
@@ -471,6 +479,7 @@ function handleAction(seat,a){
    var pick=keys[Math.floor(Math.random()*keys.length)];G.bag[pick]--;
    G.hands[seat].push(pick==="silver"?G.silver:pick);
   }
+  G.undoStack=[]; /* 抽石確認後不可退抽石，上一步從抽石後開始算 */
   setLog(G,name+" 抽了 "+G.hands[seat].length+" 個元素石，本回合最多移動 "+G.movesLeft+" 步。");
  }
  else if(a.k==="place"){
@@ -490,19 +499,25 @@ function handleAction(seat,a){
  else if(a.k==="pending"){
   if(!resolvePending(G,seat,a.choice,a.r,a.c))return;
  }
+ else if(a.k==="undo"){
+  if(G.phase!=="act"||!G.undoStack.length)return;
+  restoreG(G,G.undoStack.pop());
+  setLog(G,name+" 按上一步，退回上一個動作（剩 "+G.movesLeft+" 步、未擺 "+G.hands[seat].length+" 石）。");
+ }
  else if(a.k==="end"){
   if(G.phase!=="act"||G.pending)return;
   G.hands[seat].forEach(function(el){returnToBag(G,el);});
   G.hands[seat]=[];
   var next=(seat+1)%H.seats.length;
   setLog(G,name+" 結束回合，輪到 "+H.seats[next].name+"。");
-  G.turn=next;G.phase="choose";G.drawn=0;G.movesLeft=0;G.turnNo++;botSteps=0;
+  G.turn=next;G.phase="choose";G.drawn=0;G.movesLeft=0;G.turnNo++;botSteps=0;G.undoStack=[]; /* 結束回合後不可退上一位 */
   if(legalMoves(G,next).length===0){
    G.phase="over";G.winner=seat;G.trapped=next;
    setLog(G,H.seats[next].name+" 的仙人被包圍無法移動，"+name+" 獲勝！");
   }
  }
  else return;
+ if(undoSnap)G.undoStack.push(undoSnap);
  broadcastAll();scheduleBot();
 }
 function sendAction(a){
@@ -518,7 +533,7 @@ function evalBoard(G,seat){
  var tp=G.pos[target];
  for(var dr=-1;dr<=1;dr++)for(var dc=-1;dc<=1;dc++){
   var cell=cellAt(G,tp.r+dr,tp.c+dc);
-  if(cell&&topOf(cell)!=="wind")score+=2;
+  if(cell)score+=2; /* 任何石（含風）都不能踩，圍住目標 */
   if(isMountain(cell))score+=2;
  }
  var p=G.pos[seat];
@@ -859,7 +874,8 @@ function copyText(txt,label){
 }
 function copyCode(){copyText(C.code,"房間碼");}
 function copyInvite(){
- var url=location.origin+location.pathname+"?room="+encodeURIComponent(C.code);
+ /* 固定公開版網址＋房間碼，朋友開連結自動帶入房間碼加入 */
+ var url="https://wouldwolf0729.github.io/element-game/?room="+encodeURIComponent(C.code);
  copyText(url,"邀請連結");
 }
 function openSkill(title,body){
@@ -872,9 +888,9 @@ function closeSkill(){document.getElementById("skillModal").innerHTML="";}
 function showElInfo(el){openSkill(EL[el].name+"元素技能",EL[el].desc);}
 function showCellInfo(r,c){
  var G=H.G,si=sageAt(G,r,c),cell=cellAt(G,r,c);
- if(si>=0){var under=cellAt(G,r,c);
+ if(si>=0){
   openSkill(H.seats[si].name+(si===C.mySeat?"（你）":"")+" 的仙人",
-   under&&topOf(under)==="wind"?"仙人正停在風元素上。"+EL.wind.desc:"包圍下一順位玩家的仙人、讓他無法移動即可獲勝。");return;}
+   "包圍下一順位玩家的仙人、讓他無法移動即可獲勝。仙人不能踩在任何元素石上，風可跨過但不能停。");return;}
  if(!cell)return;
  var t=topOf(cell),extra="";
  if(isMountain(cell))extra="（山脈：不可被取代，仙人不可走斜跨過）";
@@ -952,8 +968,8 @@ function rulesHtml(){
  return '<details class="card"><summary>完整規則（點開）</summary><div class="rules">'
  +'<p><b>目標：</b>操控元素包圍下一順位玩家的仙人，讓他無法移動，你就獲勝。2–4 人，棋盤 10×10，中央格子放仙人與元素石；邊框四角圓章刻著火（左上）、水（右上）、土（右下）、風（左下），四邊箭頭表示相剋方向（水剋火、火剋風、風剋土、土剋水，箭頭指向被剋的元素），不佔格。</p>'
  +'<p><b>起始：</b>2 人仙人在中央上下相對；3–4 人在距邊內縮兩格的四個對稱格（3 人空一角）。先手隨機，順時針進行。基礎元素石火、水、土、風各 30 個入袋；銀元素擴充由房主選不用／電／木／金一種，銀石 30 個代表該元素，免疫基礎取代。</p>'
- +'<p><b>回合：</b>先選抽石數 0–4，移動上限＝5－抽數（例：抽 3 石最多移 2 步）。抽石後擺石與移動可任意穿插分段，按「結束回合」交給下一位；未擺的石回袋。</p>'
- +'<p><b>移動：</b>八方向每步一格、可轉向。風不擋路，可走進並停在風格；仙人旁有風可跨過免費移動一格，跨旋風免費跳到等同層數格外，都不消耗移動步數。其他元素石、山脈與仙人格不可進；斜走時兩側任一是山脈就不可斜切跨過。</p>'
+ +'<p><b>回合：</b>先選抽石數 0–4，移動上限＝5－抽數（例：抽 3 石最多移 2 步）。抽石後擺石與移動可任意穿插分段，按「結束回合」交給下一位；未擺的石回袋。走錯可按右側「上一步」退回上一個動作（位置、剩餘步數、棋盤與手牌一起還原，可連按退到回合開始；抽石確認後不能退抽石，結束回合後不能退上一位）。</p>'
+ +'<p><b>移動：</b>八方向每步一格、可轉向。仙人不能踩在任何元素石上（包含風石也不能停留），移動落點只能是空格。仙人旁有風可跨過風免費移動到另一邊空格，跨旋風免費跳到等同層數格外的空格，都不消耗移動步數；風本身不擋跨越，但不能停。山脈與仙人格不可進；斜走時兩側任一是山脈就不可斜切跨過。</p>'
  +'<p><b>擺石：</b>任意空格，不可放仙人格。相剋取代：火剋風、風剋土、土剋水、水剋火；取代最上層，被取代的石回袋。</p>'
  +'<ul>'
  +'<li><b>火：</b>'+EL.fire.desc+'</li>'
@@ -964,9 +980,9 @@ function rulesHtml(){
  +'<li><b>木（銀）：</b>'+EL.wood.desc+'</li>'
  +'<li><b>金（銀）：</b>'+EL.metal.desc+'</li>'
  +'</ul>'
- +'<p><b>勝負：</b>輪到某人時仙人無任何合法移動（走進風格、跨風免費跳都算移動，風不算阻擋），被困者的上家立即獲勝。</p>'
+ +'<p><b>勝負：</b>輪到某人時仙人無任何合法移動（周圍全是元素石／仙人／邊界，且沒有跨風落點的空格），被困者的上家立即獲勝。</p>'
  +'<p><b>供應：</b>袋空只能抽剩餘數量；火連線頭尾自動生成的火供應不足時不生成。</p>'
- +'<p class="sub">實作註記：元素技能依照片規則——火連線頭尾生長（新火在頭／尾只另一邊生）、水相連含斜以新水為蛇頭移動等同相連格數、風不擋路且跨風免費、土疊山脈並相鄰連鎖擋斜切。被取代石回袋；金吸引／排斥一格等銀元素細節依商品頁整理。</p>'
+ +'<p class="sub">實作註記：元素技能依照片規則——火連線頭尾生長（新火在頭／尾只另一邊生）、水相連含斜以新水為蛇頭移動等同相連格數、仙人不能踩石（含風）但可跨風免費跳到空格、土疊山脈並相鄰連鎖擋斜切。被取代石回袋；金吸引／排斥一格等銀元素細節依商品頁整理。</p>'
  +'</div></details>';
 }
 function legendHtml(silver){
@@ -1040,8 +1056,7 @@ function boardHtml(G){
   var cell=cellAt(G,r2,c2),si=sageAt(G,r2,c2),inner="";
   if(si>=0){
    var nm=H.seats[si].name;
-   inner='<span class="sage" style="background:'+SAGE_COLORS[si]+'"><span class="hat">仙</span><span class="ini">'+esc(nm.slice(0,1))+'</span>'
-    +(cell&&topOf(cell)==="wind"?'<span class="onwind">風上</span>':"")+'</span>';
+   inner='<span class="sage" style="background:'+SAGE_COLORS[si]+'"><span class="hat">仙</span><span class="ini">'+esc(nm.slice(0,1))+'</span></span>';
   }else if(cell){
    var t=topOf(cell),tag="";
    if(isMountain(cell))tag="山脈";
@@ -1053,7 +1068,7 @@ function boardHtml(G){
     +(tag?'<span class="tag">'+tag+'</span>':"")+'</span>';
   }
   var cls="cell"+(placeSet[r2+","+c2]?" hl":"")+(moveSet[r2+","+c2]?" hlmove":"");
-  var what=si>=0?(H.seats[si].name+" 的仙人"+(cell&&topOf(cell)==="wind"?"，停在風元素上":"")):cell?(EL[topOf(cell)].name+"元素石"+(isMountain(cell)?"（山脈）":"")+"，點看技能"):"空格";
+  var what=si>=0?(H.seats[si].name+" 的仙人"):cell?(EL[topOf(cell)].name+"元素石"+(isMountain(cell)?"（山脈）":"")+"，點看技能"):"空格";
   cells+='<button class="'+cls+'" aria-label="第'+(r2+1)+'列第'+(c2+1)+'行，'+esc(what)+'" onclick="clickCell('+r2+','+c2+')">'+inner+'</button>';
  }
  function corner(cls,el){return '<button class="corner '+cls+'" style="background:'+EL[el].color+'" title="'+EL[el].name+'（點看技能）" aria-label="'+EL[el].name+'元素，點看技能" onclick="showElInfo(\''+el+'\')">'+icon(el)+'<span class="cl">'+EL[el].name+'</span></button>';}
@@ -1095,6 +1110,8 @@ function gameHtml(){
  }).join("")+'</div>';
  /* 右行動 */
  var actions='<div class="actions">';
+ var undoCount=(G.undoStack||[]).length;
+ var undoBtn='<button class="abtn" '+(undoCount?"":"disabled")+' onclick="sendAction({k:\'undo\'})"><span class="ic">退</span><span>上一步<small>'+(undoCount?"退回上一個動作，位置、步數、棋盤與手牌一起還原（可連按，還可退 "+undoCount+" 步）":"本回合還沒有可退回的動作")+'</small></span></button>';
  if(G.phase==="over"){
   if(C.isHost)actions+='<button class="abtn primary" onclick="abortGame()"><span class="ic">再</span><span>回到準備房間<small>再開下一局（筆記會清除）</small></span></button>';
   actions+='<button class="abtn" onclick="leaveAll()"><span class="ic">離</span><span>離開<small>回到首頁</small></span></button>';
@@ -1108,6 +1125,7 @@ function gameHtml(){
    var dis=n>bagTotal(G),selDraw=C.pendingDraw===n;
    actions+='<button class="abtn'+(selDraw?" primary sel":"")+'" '+(dis?"disabled":"")+' onclick="clickDraw('+n+')"><span class="ic">'+n+'</span><span>抽 '+n+' 石<small>'+(selDraw?"再按一次確認・最多移動 "+(5-n)+" 步":"最多移動 "+(5-n)+" 步")+'</small></span></button>';
   }
+  actions+='<button class="abtn" disabled><span class="ic">退</span><span>上一步<small>抽石確認後走錯才能退，抽石本身不能退</small></span></button>';
  }else if(myTurn&&G.pending){
   if(G.pending.type==="river"){
    actions+='<div class="draw-hint">水蛇移動：以新水為蛇頭，還可移動 '+G.pending.stepsLeft+'／'+G.pending.total+' 步。點棋盤上蛇頭旁的綠框格，每步蛇頭進一格、蛇尾收一格，可轉向自由決定形狀。</div>'
@@ -1115,12 +1133,14 @@ function gameHtml(){
   }else{
    actions+='<button class="abtn" onclick="sendAction({k:\'pending\',choice:\'skip\'})"><span class="ic">跳</span><span>'+(G.pending.type==="electric"?"不移除電元素":"跳過腐蝕")+'<small>或點棋盤上高亮的格子</small></span></button>';
   }
+  actions+=undoBtn;
  }else if(myTurn){
-  actions+='<button class="abtn'+(C.mode==="move"?" primary":"")+'" onclick="C.mode=\'move\';C.selStone=-1;render()"><span class="ic">移</span><span>移動仙人<small>剩 '+G.movesLeft+' 步，點藍框格；可走進風格，跨風／旋風免費跳</small></span></button>'
+  actions+='<button class="abtn'+(C.mode==="move"?" primary":"")+'" onclick="C.mode=\'move\';C.selStone=-1;render()"><span class="ic">移</span><span>移動仙人<small>剩 '+G.movesLeft+' 步，點藍框空格；不能踩石，跨風／旋風免費跳到空格</small></span></button>'
   +'<button class="abtn'+(C.mode==="place"?" primary":"")+'" onclick="C.mode=\'place\';render()"><span class="ic">擺</span><span>擺元素石<small>先點下方石，再點綠框格</small></span></button>';
   if(G.silver==="metal")
    actions+='<div class="seg"><button class="'+(C.metalMode==="attract"?"sel":"")+'" onclick="C.metalMode=\'attract\';render()">金：吸引</button>'
    +'<button class="'+(C.metalMode==="repel"?"sel":"")+'" onclick="C.metalMode=\'repel\';render()">金：排斥</button></div>';
+  actions+=undoBtn;
   actions+='<button class="abtn" onclick="sendAction({k:\'end\'})"><span class="ic">結</span><span>結束回合<small>未擺的石回袋，交給下一位</small></span></button>';
  }else{
   actions+='<div class="card" style="margin:0">等待 '+esc(H.seats[G.turn].name)+' 行動，上方會顯示上一位玩家做了什麼。</div>';
