@@ -146,8 +146,8 @@ var BEATS={fire:"wind",wind:"earth",earth:"water",water:"fire"};
 var SAGE_COLORS=["#c93a26","#2470c9","#3d8a4a","#7b4fc9"];
 var BOT_NAMES=["雲遊仙人","守山老人","聽風客","觀水翁","煉火者","踏土僧"];
 var DIFFS=[["easy","簡單"],["medium","中等"],["hard","困難"],["expert","專家"]];
-var SPEEDS=[["xslow","超慢（思考3倍）"],["slow","慢（思考2倍）"],["medium","中（思考1倍）"],["fast","快（思考0.5倍）"]];
-var BOT_DELAYS={xslow:2400,slow:1600,medium:800,fast:400}; /* 以中速 800ms 為 1 倍基準 */
+var SPEEDS=[["xslow","超慢"],["slow","慢"],["medium","中"],["fast","快"]];
+var BOT_DELAYS={xslow:4800,slow:3200,medium:1600,fast:800}; /* 超慢/慢/中/快 = 6/4/2/1, 以快 800ms 為基準 */
 var SILVERS=[["none","不用銀元素"],["electric","電"],["wood","木"],["metal","金"]];
 var PEER_PREFIX="yuan-su-qi-";
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -164,7 +164,7 @@ function icon(el){
  return '<svg viewBox="0 0 24 24" aria-hidden="true">'+(p[el]||p.earth)+'</svg>';
 }
 function diffLabel(v){for(var i=0;i<DIFFS.length;i++)if(DIFFS[i][0]===v)return DIFFS[i][1];return"中等";}
-function speedLabel(v){for(var i=0;i<SPEEDS.length;i++)if(SPEEDS[i][0]===v)return SPEEDS[i][1];return"中（思考1倍）";}
+function speedLabel(v){for(var i=0;i<SPEEDS.length;i++)if(SPEEDS[i][0]===v)return SPEEDS[i][1];return"中";}
 function silverLabel(v){for(var i=0;i<SILVERS.length;i++)if(SILVERS[i][0]===v)return SILVERS[i][1];return"不用銀元素";}
 /* ============ 狀態 ============ */
 var C={screen:"home",name:"",code:"",joinCode:"",error:"",busy:"",isHost:false,mySeat:-1,peer:null,conn:null,
@@ -622,7 +622,7 @@ function scheduleBot(){
  if(!H||!H.G||H.G.phase==="over")return;
  var s=H.seats[H.G.turn];
  if(s&&(s.isBot||s.awayBot)){
-  botTimer=setTimeout(function(){botStep();render();},BOT_DELAYS[H.settings.speed]||800);
+  botTimer=setTimeout(function(){botStep();render();},BOT_DELAYS[H.settings.speed]||1600);
  }
 }
 /* ============ 連線 ============ */
