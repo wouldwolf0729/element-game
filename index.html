@@ -42,10 +42,13 @@ html[data-theme="light"] .err{color:#b3261e}
 .status .big{font-size:21px;font-weight:900}
 .last-action{margin-top:8px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:9px 12px;line-height:1.55}
 .last-action .la-t{font-weight:900;color:var(--gold);margin-right:8px}
-.layout{display:grid;grid-template-columns:230px minmax(0,1fr) 230px;gap:12px;align-items:start}
-@media(max-width:980px){.layout{grid-template-columns:1fr}}
+.game-grid{display:grid;grid-template-columns:230px minmax(0,1fr) 230px;gap:12px;align-items:start;grid-template-areas:"status status status" "players board actions" "hand hand hand"}
+.game-grid>.status{grid-area:status;margin-bottom:0}
+.col-players{grid-area:players;min-width:0}
+.col-board{grid-area:board;min-width:0}
+.col-actions{grid-area:actions;min-width:0}
+.game-grid>.hand-card{grid-area:hand;margin:0}
 .players{display:flex;flex-direction:column;gap:8px}
-@media(max-width:980px){.players{flex-direction:row;flex-wrap:wrap}.pcard{flex:1 1 150px}}
 .pcard{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:10px 12px;min-width:0}
 .pcard.turn{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset}
 .pcard .nm{font-weight:900;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
@@ -123,32 +126,44 @@ details.card summary{cursor:pointer;font-weight:900;font-size:18px;min-height:40
 .m-short{display:none}
 /* 平板／手機橫式：仍是左玩家・中央棋盤・右行動的牌桌 */
 @media(max-width:980px) and (min-width:761px){
- .layout{grid-template-columns:150px minmax(0,1fr) 180px;gap:8px}
+ .game-grid{grid-template-columns:150px minmax(0,1fr) 180px;gap:8px}
  .players{flex-direction:column;flex-wrap:nowrap}.pcard{flex:none}
  .boardframe{padding:28px}.corner{width:36px;height:36px;min-height:36px}.corner svg{width:21px;height:21px}
 }
-/* 手機直式：縮小版電腦牌桌（左窄玩家列／中央 10×10 棋盤／右行動欄／底部石袋），不橫溢 */
+/* 手機直式 BGA 式：頂薄玩家列／薄提示／中央 10×10 最大寬／底部石袋＋行動小藥丸，聊天筆記在下方，不橫溢 */
 @media(max-width:760px){
- .wrap{padding:8px 6px}
- .topbar{padding:6px 8px}
- .status{padding:8px 10px;margin-bottom:8px;border-radius:12px}
- .status .big{font-size:15px;line-height:1.4}
- .status .sub{font-size:11px;line-height:1.45}
- .last-action{margin-top:6px;padding:6px 8px;font-size:11px;line-height:1.45;border-radius:9px}
- .layout{grid-template-columns:62px minmax(0,1fr) 94px;gap:6px}
- .players{flex-direction:column;flex-wrap:nowrap;gap:6px}
- .pcard{flex:none;padding:6px 5px;border-radius:10px;text-align:left}
- .pcard .avatar{width:24px;height:24px;font-size:12px;margin:0 0 3px;border-width:1px}
- .pcard .nm{display:block;font-size:12px;line-height:1.3;overflow-wrap:normal;word-break:keep-all}
- .pcard .nm-bot{display:block;font-size:10px;color:var(--muted);font-weight:700}
- .pcard .pill{margin:3px 0 0;font-size:10px;padding:1px 6px}
- .pcard .meta{font-size:10px;line-height:1.45;margin-top:3px}
+ .wrap{padding:6px 6px 10px}
+ .topbar{padding:5px 8px}
+ .topbar button{min-height:32px;padding:3px 10px}
+ .game-grid{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+ .col-board{width:100%}
+ .col-players{order:1}
+ .game-grid>.status{order:2}
+ .col-board{order:3}
+ .game-grid>.hand-card{order:4}
+ .col-actions{order:5}
+ /* 頂薄玩家列：橫排一條，名字橫排不擠成直排 */
+ .players{flex-direction:row;flex-wrap:nowrap;gap:5px}
+ .pcard{flex:1 1 0;min-width:0;padding:5px 6px;border-radius:10px;border-width:1px;text-align:left}
+ .pcard.turn{border-width:2px}
+ .pcard .avatar{width:20px;height:20px;font-size:11px;margin:0 4px 0 0;border-width:1px;vertical-align:-5px}
+ .pcard .nm{display:inline;font-size:12px;line-height:1.3;white-space:normal;overflow-wrap:anywhere;word-break:normal}
+ .pcard .nm-bot{font-size:10px;color:var(--muted);font-weight:700}
+ .pcard .pill{margin:2px 0 0;font-size:9px;padding:1px 6px}
+ .pcard .meta{font-size:10px;line-height:1.4;margin-top:2px;white-space:normal}
  .m-long{display:none}.m-short{display:inline}
- .legend{margin-top:6px;gap:4px}
- .leg{padding:2px;min-height:30px;border-radius:50%}
+ /* 元素技能小圓章一列，點看技能 */
+ .legend{margin-top:5px;gap:5px;flex-wrap:nowrap}
+ .leg{padding:2px;min-height:28px;border-radius:50%}
  .leg .leg-name,.leg small{display:none}
- .leg .dot{width:24px;height:24px}.leg .dot svg{width:14px;height:14px}
- .boardframe{padding:24px;border-width:2px;border-radius:10px}
+ .leg .dot{width:23px;height:23px}.leg .dot svg{width:13px;height:13px}
+ /* 薄提示 */
+ .status{padding:7px 10px;border-radius:11px}
+ .status .big{font-size:13px;line-height:1.4}
+ .status .sub{font-size:10px;line-height:1.4}
+ .last-action{margin-top:5px;padding:5px 8px;font-size:11px;line-height:1.4;border-radius:8px}
+ /* 中央棋盤最大寬，四角圓章與相剋箭頭保留 */
+ .boardframe{padding:23px;border-width:2px;border-radius:10px;max-width:none}
  .corner{width:27px;height:27px;min-height:27px;border-width:2px}
  .corner svg{width:16px;height:16px}
  .corner .cl{width:14px;height:14px;font-size:9px;bottom:-5px;right:-5px}
@@ -166,23 +181,29 @@ details.card summary{cursor:pointer;font-weight:900;font-size:18px;min-height:40
  .stone{border-width:1px}
  .stone .tag{display:none}
  .stone .cnt{font-size:8px;top:-4px;right:-4px;padding:0 4px}
- .sage .hat{display:none}.sage .ini{font-size:10px}
- .actions{gap:6px}
- .actions>div{font-size:12px}
- .abtn{border-radius:16px;padding:7px 8px;min-height:46px;gap:6px;font-size:12px;line-height:1.3}
+ .sage .hat{display:none}.sage .ini{font-size:11px}
+ /* 底部石袋 */
+ .hand-card{padding:8px 10px}
+ .hand-card h3{font-size:13px}
+ .hand-card .sub{font-size:11px;margin:4px 0 0}
+ .hand{gap:6px;margin-top:6px}
+ .hstone{width:54px;height:64px;border-radius:11px;font-size:13px;gap:2px}
+ .hstone svg{width:27px;height:27px}
+ .hstone small{font-size:9px}
+ /* 底部行動小藥丸：橫排自動換行，含上一步 */
+ .actions{flex-direction:row;flex-wrap:wrap;gap:6px}
+ .actions>div{font-size:12px;flex:1 1 100%}
+ .draw-hint{font-size:11px;padding:6px 9px;line-height:1.4;border-radius:999px}
+ .abtn{width:auto;flex:1 1 30%;border-radius:999px;padding:6px 10px;min-height:44px;gap:6px;font-size:12px;line-height:1.3}
  .abtn .ic{width:24px;height:24px;font-size:12px}
  .abtn>span:last-child{min-width:0}
- .abtn small{font-size:10px;line-height:1.35}
- .draw-hint{font-size:11px;padding:7px 8px;line-height:1.45;border-radius:10px}
- .actions .seg button{min-height:36px;padding:4px 7px;font-size:11px}
- .actions .card{padding:8px;font-size:12px;line-height:1.5}
- .hand-card{padding:10px 12px;margin-top:10px}
- .hand-card h3{font-size:15px}
- .hand{gap:6px}
- .hstone{width:56px;height:68px;border-radius:11px;font-size:13px;gap:2px}
- .hstone svg{width:28px;height:28px}
- .hstone small{font-size:10px}
- .card{padding:12px}
+ .abtn small{font-size:9px;line-height:1.3}
+ .actions .seg{flex:1 1 100%}
+ .actions .seg button{min-height:36px;padding:4px 10px;font-size:11px;border-radius:999px}
+ .actions .card{padding:8px 10px;font-size:12px;line-height:1.45;border-radius:11px}
+ .card{padding:12px;margin:10px 0}
+ .chat-box{margin-top:10px;padding:10px 12px}
+ h1{font-size:28px}
 }
 </style>
 </head>
@@ -1162,7 +1183,7 @@ function gameHtml(){
  else if(myTurn&&G.pending)status="你的回合："+(G.pending.type==="river"?("水相連共 "+G.pending.total+" 個，水蛇還可移動 "+G.pending.stepsLeft+" 步：點蛇頭旁綠框格轉向，或按不移動／提前結束。"):G.pending.type==="electric"?"點一個既有電元素移除，或按不移除。":"點一個金元素腐蝕移除，或按跳過。");
  else if(myTurn)status="你的回合：擺石與移動可任意穿插。剩 "+G.movesLeft+" 步、未擺 "+G.hands[C.mySeat].length+" 石。";
  else status="輪到 "+H.seats[G.turn].name+" 行動…";
- var html='<div class="status"><div class="big">'+esc(status)+'</div>'
+ var html='<div class="game-grid"><div class="status"><div class="big">'+esc(status)+'</div>'
  +'<div class="sub">'+(C.solo?"快速單人":("房間碼 "+C.code))+"・"+H.settings.pc+" 人・銀元素："+silverLabel(G.silver)
  +(allHuman?"":'・機器人難度「'+diffLabel(H.settings.diff)+'」・速度「'+speedLabel(H.settings.speed)+'」')
  +"・袋中剩 "+bagTotal(G)+" 石</div>"
@@ -1195,7 +1216,7 @@ function gameHtml(){
    var dis=n>bagTotal(G),selDraw=C.pendingDraw===n;
    actions+='<button class="abtn'+(selDraw?" primary sel":"")+'" '+(dis?"disabled":"")+' onclick="clickDraw('+n+')"><span class="ic">'+n+'</span><span>抽 '+n+' 石<small>'+(selDraw?"再按一次確認・最多移動 "+(5-n)+" 步":"最多移動 "+(5-n)+" 步")+'</small></span></button>';
   }
-  actions+='<button class="abtn" disabled><span class="ic">退</span><span>上一步<small>抽石確認後走錯才能退，抽石本身不能退</small></span></button>';
+  actions+='<button class="abtn" disabled><span class="ic">退</span><span>上一步<small><span class="m-long">抽石確認後走錯才能退，抽石本身不能退</span><span class="m-short">抽石後才能退</span></small></span></button>';
  }else if(myTurn&&G.pending){
   if(G.pending.type==="river"){
    actions+='<div class="draw-hint">水蛇移動：以新水為蛇頭，還可移動 '+G.pending.stepsLeft+'／'+G.pending.total+' 步。點棋盤上蛇頭旁的綠框格，每步蛇頭進一格、蛇尾收一格，可轉向自由決定形狀。</div>'
@@ -1206,7 +1227,7 @@ function gameHtml(){
   actions+=undoBtn;
  }else if(myTurn){
   actions+='<button class="abtn'+(C.mode==="move"?" primary":"")+'" onclick="C.mode=\'move\';C.selStone=-1;render()"><span class="ic">移</span><span>移動仙人<small><span class="m-long">剩 '+G.movesLeft+' 步，點藍框空格；只能踩空格，不能踩人物跟棋子，跨風／旋風免費跳到空格</span><span class="m-short">剩 '+G.movesLeft+' 步・點藍框空格</span></small></span></button>'
-  +'<button class="abtn'+(C.mode==="place"?" primary":"")+'" onclick="C.mode=\'place\';render()"><span class="ic">擺</span><span>擺元素石<small>先點下方石，再點綠框格</small></span></button>';
+  +'<button class="abtn'+(C.mode==="place"?" primary":"")+'" onclick="C.mode=\'place\';render()"><span class="ic">擺</span><span>擺元素石<small>先點石袋的石，再點綠框格</small></span></button>';
   if(G.silver==="metal")
    actions+='<div class="seg"><button class="'+(C.metalMode==="attract"?"sel":"")+'" onclick="C.metalMode=\'attract\';render()">金：吸引</button>'
    +'<button class="'+(C.metalMode==="repel"?"sel":"")+'" onclick="C.metalMode=\'repel\';render()">金：排斥</button></div>';
@@ -1216,14 +1237,14 @@ function gameHtml(){
   actions+='<div class="card" style="margin:0">等待 '+esc(H.seats[G.turn].name)+' 行動，上方會顯示上一位玩家做了什麼。</div>';
  }
  actions+='</div>';
- html+='<div class="layout"><div>'+players+legendHtml(G.silver)+'</div><div>'+boardHtml(G)+'</div><div>'+actions+'</div></div>';
+ html+='<div class="col-players">'+players+legendHtml(G.silver)+'</div><div class="col-board">'+boardHtml(G)+'</div><div class="col-actions">'+actions+'</div>';
  /* 底部手牌 */
  var hand=G.hands[C.mySeat]||[];
  html+='<div class="card hand-card"><h3 style="margin:0">你抽到的元素石（'+hand.length+' 個）</h3>'
  +(hand.length?'<div class="hand">'+hand.map(function(el,i){
    return '<button class="hstone'+(C.selStone===i?" sel":"")+'" style="background:'+EL[el].color+'" onclick="selectStone('+i+')" ondblclick="showElInfo(\''+el+'\')">'+icon(el)+'<span>'+EL[el].name+'</span><small>點選擺放</small></button>';
   }).join("")+'</div>':'<p class="sub">'+(myTurn&&G.phase==="choose"?"先選抽石數（同一個按鈕按兩次確認）。":"目前沒有未擺的元素石。")+'</p>')
- +'</div>';
+ +'</div></div>';
  html+='<div class="card"><h3 style="margin-top:0">我的筆記（私人，下一局清除）</h3>'
  +'<textarea id="freeNote" placeholder="自由打字筆記，只有你看得到" oninput="C.freeNote=this.value">'+esc(C.freeNote)+'</textarea></div>';
  html+='<div class="card"><h3 style="margin-top:0">對局紀錄</h3><div class="log">'
